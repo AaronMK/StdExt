@@ -53,7 +53,13 @@ void testMemory()
 
 	static_assert(maskValue<uint32_t>(test_uint_bits, 27, 5) == 0x4AD13C);
 	static_assert(maskValue<23, 8>(test_uint_bits) == 0x5A27);
-	
+
+	static_assert(setMaskValue<uint32_t>(test_uint_bits, 0xABCD, 23, 8) == 0x69ABCD9C);
+	static_assert(setMaskValue<23, 8>(test_uint_bits, uint32_t(0xABCD)) == 0x69ABCD9C);
+
+	static_assert(setMaskValue<uint32_t>(test_uint_bits, 0x123456, 31, 8) == 0x1234569C);
+	static_assert(setMaskValue<31, 8>(test_uint_bits, uint32_t(0x123456)) == 0x1234569C);
+
 #	pragma region StdExt::SharedData
 	{
 		const SharedData<int> const_shared_data(4);
@@ -91,17 +97,17 @@ void testMemory()
 
 		testForResult<std::string*>(
 			"StdExt::TaggedPtr.ptr() defaults to nullptr",
-			nullptr, TaggedPtr<uint16_t, std::string*>().ptr()
+			nullptr, TaggedPtr<uint8_t, std::string*>().ptr()
 		);
 
 		testForResult<uint16_t>(
 			"StdExt::TaggedPtr.tag() defaults to 0",
-			0, TaggedPtr<uint16_t, std::string*>().tag()
+			0, TaggedPtr<uint8_t, std::string*>().tag()
 		);
 
 #		pragma region StdExt::TaggedPtr.setPtr()
 		{
-			TaggedPtr<uint16_t, std::string*> tagged_ptr;
+			TaggedPtr<uint8_t, std::string*> tagged_ptr;
 			tagged_ptr.setPtr(&str);
 
 			testForResult<std::string*>(
@@ -113,7 +119,7 @@ void testMemory()
 
 #		pragma region StdExt::TaggedPtr.setTag()
 		{
-			TaggedPtr<uint16_t, std::string*> tagged_ptr;
+			TaggedPtr<uint8_t, std::string*> tagged_ptr;
 			tagged_ptr.setTag(tag_val);
 
 			testForResult<uint16_t>(
@@ -125,7 +131,7 @@ void testMemory()
 
 #		pragma region StdExt::TaggedPtr.pack()
 		{
-			TaggedPtr<uint16_t, std::string*> tagged_ptr;
+			TaggedPtr<uint8_t, std::string*> tagged_ptr;
 			tagged_ptr.pack(tag_val, &str);
 
 			testForResult<uint16_t>(
@@ -142,7 +148,7 @@ void testMemory()
 
 #		pragma region StdExt::TaggedPtr pointer dereferencing
 		{
-			TaggedPtr<uint16_t, std::string*> tagged_ptr;
+			TaggedPtr<uint8_t, std::string*> tagged_ptr;
 			tagged_ptr.pack(tag_val, &str);
 
 			testForResult<size_t>("StdExt::TaggedPtr[] correctly derferences pointer.",
