@@ -435,10 +435,10 @@ namespace StdExt::Serialize
 {
 	namespace Binary
 	{
-		template<DefaultConstructible T, size_t local_size, size_t block_size>
+		template<DefaultConstructible T, size_t local_size, bool auto_shrink, size_t block_size>
 		void read(
 			ByteStream* stream,
-			Collections::Vector<T, local_size, block_size>* out
+			Collections::Vector<T, local_size, auto_shrink, block_size>* out
 		)
 		{
 			uint32_t size = read<uint32_t>(stream);
@@ -448,10 +448,10 @@ namespace StdExt::Serialize
 				(*out)[i] = read<T>(stream);
 		}
 
-		template<DefaultConstructible T, size_t local_size, size_t block_size>
+		template<DefaultConstructible T, size_t local_size, bool auto_shrink, size_t block_size>
 		void write(
 			ByteStream* stream,
-			const Collections::Vector<T, local_size, block_size>& val
+			const Collections::Vector<T, local_size, auto_shrink, block_size>& val
 		)
 		{
 			write(stream, Number::convert<uint32_t>(val.size()));

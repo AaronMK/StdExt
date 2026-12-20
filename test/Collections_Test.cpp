@@ -559,6 +559,31 @@ void testCollections()
 			}
 		);
 
+		{
+			SharedArray<int> sole_owner(3, 7);
+			auto& sole_owner_alias = sole_owner;
+
+			sole_owner = sole_owner_alias;
+
+			testByCheck(
+				"Self copy-assignment of a sole-owner SharedArray keeps its data.",
+				[&]()
+				{
+					return sole_owner.size() == 3 && sole_owner[0] == 7 && sole_owner[2] == 7;
+				}
+			);
+
+			sole_owner = std::move(sole_owner_alias);
+
+			testByCheck(
+				"Self move-assignment of a SharedArray keeps its data.",
+				[&]()
+				{
+					return sole_owner.size() == 3 && sole_owner[1] == 7;
+				}
+			);
+		}
+
 		SharedArray<String> shared_string_array(4, u8"This is going to be a long string.");
 
 		testForResult<const char8_t*>(

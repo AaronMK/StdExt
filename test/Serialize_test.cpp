@@ -4,6 +4,8 @@
 
 #include <StdExt/Streams/BufferedStream.h>
 
+#include <StdExt/Collections/Vector.h>
+
 #include <StdExt/Test/Test.h>
 
 #include <StdExt/Compare.h>
@@ -202,6 +204,34 @@ void testSerialize()
 		testForResult(
 			"Binary Serialization of Class Test",
 			ts, ts_deserialized
+		);
+	}
+
+	{
+		using vector_t = Collections::Vector<int32_t, 2, true, 4>;
+
+		vector_t original;
+		original.emplace_back(11);
+		original.emplace_back(-22);
+		original.emplace_back(33);
+
+		BufferedStream bs;
+		Serialize::Binary::write(&bs, original);
+		bs.seek(0);
+
+		vector_t deserialized;
+		Serialize::Binary::read(&bs, &deserialized);
+
+		testByCheck(
+			"Binary Serialization of Collections::Vector",
+			[&]()
+			{
+				return
+					deserialized.size() == 3 &&
+					deserialized[0] == 11 &&
+					deserialized[1] == -22 &&
+					deserialized[2] == 33;
+			}
 		);
 	}
 

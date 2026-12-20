@@ -35,7 +35,7 @@ namespace StdExt::Concurrent
 		SysTimer(Timer* timer, const Chrono::Milliseconds& ms, bool one_shot);
 		virtual ~SysTimer();
 	};
-#elif defined(STD_EXT_GCC)
+#elif defined(STD_EXT_GCC) || defined(STD_EXT_CLANG)
 	class STD_EXT_EXPORT SysTimer final
 	{
 		timer_t mHandle{};
@@ -82,8 +82,8 @@ namespace StdExt::Concurrent
 		Timer(const Timer&) = delete;
 		Timer(Timer&&) = delete;
 
-		Timer& operator==(const Timer&) = delete;
-		Timer& operator==(Timer&&) = delete;
+		Timer& operator=(const Timer&) = delete;
+		Timer& operator=(Timer&&) = delete;
 
 		Timer();
 		virtual ~Timer();

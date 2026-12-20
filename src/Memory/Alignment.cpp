@@ -9,7 +9,7 @@
 #	include <malloc/malloc.h>
 #endif
 
-#if defined(STD_EXT_GCC)
+#if defined(STD_EXT_GCC) || defined(STD_EXT_CLANG)
 #	include <malloc.h>
 #endif
 
@@ -58,7 +58,7 @@ namespace StdExt
 		free(ptr);
 		
 		return ret;
-	#elif defined(STD_EXT_GCC)
+	#elif defined(STD_EXT_GCC) || defined(STD_EXT_CLANG)
 		auto old_size = malloc_usable_size(ptr);
 		void* ret = alloc_aligned(size, alignment);
 		memcpy(ret, ptr, std::min(old_size, size));

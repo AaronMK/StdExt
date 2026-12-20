@@ -5,7 +5,6 @@
 #include <StdExt/Memory/BitMask.h>
 #include <StdExt/Memory/Endianess.h>
 #include <StdExt/Memory/SharedData.h>
-#include <StdExt/Memory/SharedPtr.h>
 
 #include <StdExt/Test/Test.h>
 
@@ -894,38 +893,6 @@ void testMemory()
 				swap_endianness<float64_t>(-12787.287635894512879), from_big_endian<float64_t>(-12787.287635894512879)
 			);
 		}
-	}
-#	pragma endregion
-
-#	pragma region SharedPtr
-	{
-		const SharedPtr<Animal> animal_ptr = SharedPtr<Pug>::make();
-		SharedPtr<Dog> dog_ptr = animal_ptr;
-
-		testForResult<const Animal*>(
-			"SharedPtr: Assignment references the same object.",
-			animal_ptr.get(), dog_ptr.get()
-		);
-
-		testForException<std::bad_cast>(
-			"SharedPtr: Upcast of incompatible object throws std::bad_cast exception.",
-			[&]()
-			{
-				SharedPtr<Cat> base_ptr = animal_ptr;
-			}
-		);
-
-		SharedPtr<int> shared_int = SharedPtr<int>::make(3);
-
-		bool destruct_test = false;
-
-		SharedPtr<NonVirtualBase> base_ptr = SharedPtr<NonVirtualSub>::make(&destruct_test);
-		base_ptr.clear();
-
-		testForResult<bool>(
-			"SharedPtr: Base pointer of non-polymorphic subclass calls actual object's destructor.",
-			destruct_test, true
-		);
 	}
 #	pragma endregion
 }

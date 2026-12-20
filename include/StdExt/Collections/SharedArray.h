@@ -9,10 +9,10 @@
 
 #include <cassert>
 #include <atomic>
-
-#if defined(STD_EXT_DEBUG)
-#	include <span>
-#endif
+#include <cstddef>
+#include <span>
+#include <string_view>
+#include <type_traits>
 
 namespace StdExt::Collections
 {
@@ -20,19 +20,16 @@ namespace StdExt::Collections
 	class SharedArray final
 	{
 	#if defined(STD_EXT_DEBUG)
-		template<bool IsChar>
-		struct BlockViewResolver
-		{
-			using Type = std::basic_string_view<T>;
-		};
-
-		template<>
-		struct BlockViewResolver<false>
-		{
-			using Type = std::span<T>;
-		};
-
-		using block_view_t = BlockViewResolver<Character<T>>::Type;
+		/**
+		 * @internal
+		 * @brief
+		 *  Debugger-friendly view of the elements.  Naming
+		 *  std::basic_string_view<T> for a non-character T does not instantiate it,
+		 *  so std::conditional_t is safe here.
+		 */
+		using block_view_t = std::conditional_t<
+			Character<T>, std::basic_string_view<T>, std::span<T>
+		>;
 	#endif
 
 	private:
@@ -117,17 +114,22 @@ namespace StdExt::Collections
 
 		SharedArray& operator=(const SharedArray& other)
 		{
+			// Increment before decrementing so that self-assignment, or assignment
+			// from another reference to the same block, never frees the block.
+			ControlBlock* next_block = incrementBlock(other.mControlBlock);
 			decrementBlock();
-			mControlBlock = incrementBlock(other.mControlBlock);
+			mControlBlock = next_block;
 
 			return *this;
 		}
 
 		SharedArray& operator=(SharedArray&& other) noexcept
 		{
-			decrementBlock();
-
-			mControlBlock = move_ptr(other.mControlBlock);
+			if (this != &other)
+			{
+				decrementBlock();
+				mControlBlock = move_ptr(other.mControlBlock);
+			}
 
 			return *this;
 		}

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <typeindex>
 #include <type_traits>
+#include <utility>
 
 
 
@@ -152,11 +153,14 @@ namespace StdExt
 				}
 				else
 				{
-					if ( !to.bufIsLocal() )
-						free_aligned(to.mAlignmentData.ptr());
+					// Destroys any existing contents of the destination and frees its
+					// heap allocation, if any, before taking over the source's allocation.
+					to.clear();
 
 					to.mAlignmentData = from.mAlignmentData;
 					from.mAlignmentData.pack(0, nullptr);
+
+					to.mBase = std::exchange(from.mBase, nullptr);
 
 					to.mTypeActions.template set< TypeActions<T> >();
 					from.mTypeActions.template set<ITypeActions>();
@@ -202,14 +206,17 @@ namespace StdExt
 			}
 		};
 
-		#if defined(STD_EXT_DEBUG)
 		/**
 		 * @brief
-		 *  A pointer to the contained item for debugger visibility.  When null, this object
-		 *  is empty.
+		 *  Pointer to the base_t subobject of the contained item, or nullptr when empty.
+		 *
+		 * @details
+		 *  This is set from a typed pointer to the contained item so that the compiler
+		 *  applies any offset of base_t within it.  That offset is nonzero when base_t is
+		 *  not the first base class, so it cannot be derived by casting the storage
+		 *  pointer directly.
 		 */
-		base_t* mContainedItem = nullptr;
-		#endif
+		base_t* mBase = nullptr;
 
 		VTable<ITypeActions> mTypeActions;
 
@@ -317,10 +324,6 @@ namespace StdExt
 			: InPlace()
 		{
 			other.mTypeActions->copy(other, *this);
-
-			#if defined(STD_EXT_DEBUG)
-			mContainedItem = access_as<base_t*>(bufData());
-			#endif
 		}
 
 		/**
@@ -333,10 +336,6 @@ namespace StdExt
 		{
 			auto other_actions = other.mTypeActions;
 			other_actions->move(std::move(other), *this);
-
-			#if defined(STD_EXT_DEBUG)
-			mContainedItem = access_as<base_t*>(bufData());
-			#endif
 		}
 
 		/**
@@ -357,15 +356,15 @@ namespace StdExt
 			requires insertable_v<sub_t>
 		void setValue(args_t ...arguments)
 		{
-			mTypeActions->destroy( bufData() );
+			// Leave this object empty and valid before constructing, so that the
+			// destructor does not destroy the old object again if the constructor throws.
+			clear();
 
 			auto next_data = bufResize(sizeof(sub_t), alignof(sub_t));
-			new(next_data) sub_t(std::forward<args_t>(arguments)...);
-			mTypeActions.template set< TypeActions<sub_t> >();
+			sub_t* item = new(next_data) sub_t(std::forward<args_t>(arguments)...);
 
-			#if defined(STD_EXT_DEBUG)
-			mContainedItem = access_as<base_t*>(bufData());
-			#endif
+			mBase = item;
+			mTypeActions.template set< TypeActions<sub_t> >();
 		}
 
 		/**
@@ -388,9 +387,7 @@ namespace StdExt
 			mTypeActions.template set<ITypeActions>();
 			bufClear();
 
-			#if defined(STD_EXT_DEBUG)
-			mContainedItem = nullptr;
-			#endif
+			mBase = nullptr;
 		}
 
 		/**
@@ -399,7 +396,7 @@ namespace StdExt
 		 */
 		base_t* get()
 		{
-			return access_as<base_t*>(bufData());
+			return mBase;
 		}
 
 		/**
@@ -408,7 +405,7 @@ namespace StdExt
 		 */
 		const base_t* get() const
 		{
-			return access_as<const base_t*>(bufData());
+			return mBase;
 		}
 
 		/**
@@ -435,7 +432,7 @@ namespace StdExt
 		 */
 		base_t& operator*()
 		{
-			return access_as<base_t&>(bufData());
+			return *mBase;
 		}
 
 		/**
@@ -444,7 +441,7 @@ namespace StdExt
 		 */
 		const base_t& operator*() const
 		{
-			return access_as<const base_t&>(bufData());
+			return *mBase;
 		}
 
 		/**
@@ -454,11 +451,8 @@ namespace StdExt
 		 */
 		InPlace& operator=(const my_type& other)
 		{
-			other.mTypeActions->copy(other, *this);
-
-			#if defined(STD_EXT_DEBUG)
-			mContainedItem = access_as<base_t*>(bufData());
-			#endif
+			if ( this != &other )
+				other.mTypeActions->copy(other, *this);
 
 			return *this;
 		}
@@ -470,12 +464,11 @@ namespace StdExt
 		 */
 		InPlace& operator=(my_type&& other)
 		{
-			auto other_actions = other.mTypeActions;
-			other_actions->move(std::move(other), *this);
-
-			#if defined(STD_EXT_DEBUG)
-			mContainedItem = access_as<base_t*>(bufData());
-			#endif
+			if ( this != &other )
+			{
+				auto other_actions = other.mTypeActions;
+				other_actions->move(std::move(other), *this);
+			}
 
 			return *this;
 		}
@@ -526,7 +519,7 @@ namespace StdExt
 		 */
 		operator base_t*()
 		{
-			return *get();
+			return get();
 		}
 
 		/**
@@ -535,7 +528,7 @@ namespace StdExt
 		 */
 		operator const base_t*() const
 		{
-			return *get();
+			return get();
 		}
 
 		/**
@@ -574,10 +567,7 @@ namespace StdExt
 		constexpr float ipSize = (float)sizeof(StdExt::InPlace<T, sizeof(T)>);
 		constexpr float tSize = (float)sizeof(T);
 
-		if constexpr ( Config::Debug )
-			return (ipSize - tSize - (float)sizeof(void*)) / tSize;
-		else
-			return (ipSize - tSize) / tSize;
+		return (ipSize - tSize) / tSize;
 	}
 }
 

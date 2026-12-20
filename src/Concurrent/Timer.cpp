@@ -4,7 +4,7 @@
 
 #if defined(STD_EXT_WIN32)
 	using namespace Concurrency;
-#elif defined(STD_EXT_GCC)
+#elif defined(STD_EXT_GCC) || defined(STD_EXT_CLANG)
 #	include <signal.h>
 #	include <functional>
 #endif
