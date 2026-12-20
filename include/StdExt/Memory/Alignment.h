@@ -137,7 +137,7 @@ namespace StdExt
 	public:
 		constexpr AlignedStorage()
 		{
-			if constexpr ( Platform::Compiler::debug_build )
+			if constexpr ( Config::Debug )
 				zeroMemory();
 		}
 

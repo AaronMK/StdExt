@@ -111,7 +111,7 @@ namespace StdExt
 	{
 		T* ret = reinterpret_cast<T*>(alloc_aligned(sizeof(T) * amount, alignof(T)));
 
-		if constexpr ( Platform::Compiler::debug_build )
+		if constexpr ( Config::Debug )
 		{
 			std::byte* data_ptr = access_as<std::byte*>(ret);
 			std::fill_n(data_ptr, sizeof(T) * amount, static_cast<std::byte>(0));
@@ -155,7 +155,7 @@ namespace StdExt
 		{
 			std::destroy_at(location);
 			
-			if constexpr ( Platform::Compiler::debug_build )
+			if constexpr ( Config::Debug )
 			{
 				std::byte* data_ptr = access_as<std::byte*>(location);
 				std::fill_n(data_ptr, sizeof(T), static_cast<std::byte>(0));
