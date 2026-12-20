@@ -1,6 +1,7 @@
 #include "TestClasses.h"
 
 
+#include <StdExt/Memory/Alignment.h>
 #include <StdExt/Memory/BitMask.h>
 #include <StdExt/Memory/Endianess.h>
 #include <StdExt/Memory/SharedData.h>
@@ -8,9 +9,13 @@
 
 #include <StdExt/Test/Test.h>
 
+#include <algorithm>
 #include <array>
-#include <string>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
 
 using namespace std;
 using namespace StdExt;
@@ -59,6 +64,117 @@ void testMemory()
 
 	static_assert(setMaskValue<uint32_t>(test_uint_bits, 0x123456, 31, 8) == 0x1234569C);
 	static_assert(setMaskValue<31, 8>(test_uint_bits, uint32_t(0x123456)) == 0x1234569C);
+
+#	pragma region StdExt::AlignedStorage
+	{
+		using storage_t = AlignedStorage<HighAlign, 3>;
+
+		static_assert(alignof(storage_t) == alignof(HighAlign));
+		static_assert(sizeof(storage_t) == 3 * sizeof(HighAlign));
+
+		storage_t storage;
+		const storage_t& const_storage = storage;
+
+		testForResult<size_t>(
+			"StdExt::AlignedStorage: size() is the number of elements.",
+			3, storage.size()
+		);
+
+		testForResult<size_t>(
+			"StdExt::AlignedStorage: data() spans all elements.",
+			3, storage.data().size()
+		);
+
+		testForResult<bool>(
+			"StdExt::AlignedStorage: data() starts at the beginning of the storage.",
+			true, static_cast<void*>(storage.data().data()) == static_cast<void*>(&storage)
+		);
+
+		testForResult<bool>(
+			"StdExt::AlignedStorage: const data() covers the same memory as non-const data().",
+			true,
+			const_storage.data().data() == storage.data().data() &&
+			const_storage.data().size() == storage.data().size()
+		);
+
+		testByCheck(
+			"StdExt::AlignedStorage: operator[] points to consecutive, aligned elements.",
+			[&]()
+			{
+				for (size_t i = 0; i < storage.size(); ++i)
+				{
+					if ( storage[i] != storage.data().data() + i || const_storage[i] != storage[i] )
+						return false;
+
+					if ( reinterpret_cast<uintptr_t>(storage[i]) % alignof(HighAlign) != 0 )
+						return false;
+				}
+
+				return true;
+			}
+		);
+	}
+
+	{
+		AlignedStorage<std::string, 2> storage;
+
+		std::construct_at(storage[0], "First string, long enough to need an allocation.");
+		std::construct_at(storage[1], "Second string, long enough to need an allocation.");
+
+		testByCheck(
+			"StdExt::AlignedStorage: Objects can be constructed and accessed in the storage.",
+			[&]()
+			{
+				return
+					storage.data()[0] == "First string, long enough to need an allocation." &&
+					storage.data()[1] == "Second string, long enough to need an allocation.";
+			}
+		);
+
+		std::destroy_n(storage[0], storage.size());
+	}
+
+	{
+		using storage_t = AlignedStorage<uint32_t, 4>;
+
+		const auto all_zero = [](const storage_t& storage)
+		{
+			return std::ranges::all_of(
+				std::as_bytes(storage.data()),
+				[](std::byte value) { return value == std::byte{0}; }
+			);
+		};
+
+		// Without a debug build, the initial memory is indeterminate and can't be tested.
+		if constexpr ( Config::Debug )
+		{
+			alignas(storage_t) std::array<std::byte, sizeof(storage_t)> buffer;
+			buffer.fill(std::byte{0xFF});
+
+			const storage_t* storage = ::new(buffer.data()) storage_t;
+
+			testForResult<bool>(
+				"StdExt::AlignedStorage: Memory is zeroed upon construction in debug builds.",
+				true, all_zero(*storage)
+			);
+		}
+
+		storage_t storage;
+		std::ranges::fill(storage.data(), 0xFFFFFFFF);
+
+		testForResult<bool>(
+			"StdExt::AlignedStorage: Written values are not zero before zeroMemory().",
+			false, all_zero(storage)
+		);
+
+		storage.zeroMemory();
+
+		testForResult<bool>(
+			"StdExt::AlignedStorage: zeroMemory() sets all bytes to zero.",
+			true, all_zero(storage)
+		);
+	}
+#	pragma endregion
 
 #	pragma region StdExt::SharedData
 	{

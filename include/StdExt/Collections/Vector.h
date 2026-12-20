@@ -151,9 +151,7 @@ namespace StdExt::Collections
 
 				move_n<T>(activeSpan(), destination);
 
-				auto local_span = localSpan();
-
-				if ( mAllocatedSpan.data() == local_span.data() && mAllocatedSpan.size() != local_span.size() )
+				if ( !elementsLocal() )
 					free_n(mAllocatedSpan.data());
 
 				mAllocatedSpan = destination;
@@ -167,7 +165,7 @@ namespace StdExt::Collections
 			mSize = 0;
 
 			reallocate(other.mSize, true, false);
-			copy_n(other.activeSpan(), mAllocatedSpan, other.mSize);
+			copy_n(other.activeSpan(), mAllocatedSpan);
 			mSize = other.mSize;
 		}
 
@@ -216,15 +214,32 @@ namespace StdExt::Collections
 			resize(init_size, std::forward<Args>(arguments)...);
 		}
 
-		template<size_t other_local, size_t other_block>
-		Vector(Vector<T, other_local, other_block>&& other)
+		// Templates are never used as copy or move operations, so the overloads for the
+		// same type are needed to prevent the compiler from generating shallow copies.
+
+		Vector(Vector&& other)
 			: Vector()
 		{
 			moveFrom(std::move(other));
 		}
 
-		template<size_t other_local, size_t other_block>
-		Vector(const Vector<T, other_local, other_block>& other)
+		Vector(const Vector& other)
+			requires CopyConstructible<T>
+			: Vector()
+		{
+			copyFrom(other);
+		}
+
+		template<size_t other_local, bool other_auto_shrink, size_t other_block>
+		Vector(Vector<T, other_local, other_auto_shrink, other_block>&& other)
+			: Vector()
+		{
+			moveFrom(std::move(other));
+		}
+
+		template<size_t other_local, bool other_auto_shrink, size_t other_block>
+		Vector(const Vector<T, other_local, other_auto_shrink, other_block>& other)
+			requires CopyConstructible<T>
 			: Vector()
 		{
 			copyFrom(other);
@@ -233,19 +248,42 @@ namespace StdExt::Collections
 		virtual ~Vector()
 		{
 			destroy_n<T>(activeSpan());
+
+			if ( !elementsLocal() )
+				free_n(mAllocatedSpan.data());
 		}
 
-		template<size_t other_local, size_t other_block>
-		Vector& operator=(Vector<T, other_local, other_block>&& other)
+		Vector& operator=(Vector&& other)
 		{
-			moveFrom(std::move(other));
+			if ( this != &other )
+				moveFrom(std::move(other));
+
 			return *this;
 		}
 
-		template<size_t other_local, size_t other_block>
-		Vector& operator=(const Vector<T, other_local, other_block>& other)
+		Vector& operator=(const Vector& other)
+			requires CopyConstructible<T>
+		{
+			if ( this != &other )
+				copyFrom(other);
+
+			return *this;
+		}
+
+		template<size_t other_local, bool other_auto_shrink, size_t other_block>
+		Vector& operator=(Vector<T, other_local, other_auto_shrink, other_block>&& other)
+		{
+			moveFrom(std::move(other));
+
+			return *this;
+		}
+
+		template<size_t other_local, bool other_auto_shrink, size_t other_block>
+		Vector& operator=(const Vector<T, other_local, other_auto_shrink, other_block>& other)
+			requires CopyConstructible<T>
 		{
 			copyFrom(other);
+
 			return *this;
 		}
 

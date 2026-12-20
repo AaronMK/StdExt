@@ -6,6 +6,7 @@
 #include "../Concepts.h"
 #include "../Platform.h"
 
+#include <algorithm>
 #include <span>
 
 namespace StdExt
@@ -127,6 +128,11 @@ namespace StdExt
 	/**
 	 * @brief
 	 *  Uninitialized storage properly aligned for count of type T.
+	 *
+	 * @details
+	 *  The memory is zeroed upon construction in debug builds only.  It should
+	 *  never be assumed to have any particular value before objects are
+	 *  constructed within it.
 	 */
 	template<typename T, size_t count>
 	class AlignedStorage
@@ -170,6 +176,11 @@ namespace StdExt
 			return access_as<const T*>(&mData[sizeof(T) * index]);
 		}
 
+		/**
+		 * @brief
+		 *  Sets every byte of the storage to zero.  No destructors are called, so
+		 *  there should not be any living objects in the storage.
+		 */
 		constexpr void zeroMemory()
 		{
 			std::fill_n(mData, count * sizeof(T), static_cast<std::byte>(0));
