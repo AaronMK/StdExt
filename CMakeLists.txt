@@ -73,7 +73,7 @@ set(STD_EXT_PUBLIC_HEADERS
 )
 
 set(STD_EXT_PRIVATE_HEADERS
-	src/Serialize/XML/ElementInternal.h
+	${CMAKE_CURRENT_LIST_DIR}/src/Serialize/XML/ElementInternal.h
 )
 
 set(STD_EXT_SOURCES
@@ -105,6 +105,15 @@ set(STD_EXT_EXTERNAL_SOURCES
 )
 
 add_library(StdExt)
+
+source_group(
+	TREE ${CMAKE_CURRENT_LIST_DIR}
+	FILES
+		${STD_EXT_PUBLIC_HEADERS}
+		${STD_EXT_PRIVATE_HEADERS}
+		${STD_EXT_SOURCES}
+		${STD_EXT_EXTERNAL_SOURCES}
+)
 
 target_sources(StdExt
 	PRIVATE
@@ -167,6 +176,11 @@ add_executable(test
 	${TEST_SOURCES}
 )
 
+source_group(
+	TREE ${CMAKE_CURRENT_LIST_DIR}
+	FILES ${TEST_SOURCES}
+)
+
 target_link_libraries(test StdExt)
 
 target_include_directories(test
@@ -188,5 +202,10 @@ if(DOXYGEN_FOUND)
 		${STD_EXT_SOURCES}
 
 		USE_STAMP_FILE
+	)
+
+	# Redirect page, so the docs can be opened without digging through Docs/html.
+	file(WRITE ${DOXYGEN_OUTPUT_DIRECTORY}/index.html
+		[[<!DOCTYPE html><meta http-equiv="refresh" content="0; url=html/index.html">]]
 	)
 endif()

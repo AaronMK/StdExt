@@ -19,7 +19,7 @@ namespace StdExt
 			static constexpr bool is_function_pointer = true;
 
 			using return_type = return_param_t;
-			using arg_types = Types<args_t...>;
+			using arg_types = TemplateUtility::Args<args_t...>;
 
 			static constexpr size_t arg_count = sizeof...(args_t);
 
@@ -531,7 +531,7 @@ namespace StdExt
 
 		/**
 		 * @brief
-		 *  The types of the arguments as a type definition Types
+		 *  The types of the arguments as a type definition TemplateUtility::Args
 		 */
 		using arg_types = traits_type::arg_types;
 
@@ -715,10 +715,6 @@ namespace StdExt
 	 *
 	 * @tparam func_ptr
 	 *  Pointer to the function
-	 *
-	 * @code
-	 *
-	 * @endcode
 	 */
 	template<FunctionPointer auto func_ptr>
 	class Function
@@ -736,7 +732,7 @@ namespace StdExt
 
 		/**
 		 * @brief
-		 *  The types of the arguments as a specialization of Types.
+		 *  The types of the arguments as a specialization of TemplateUtility::Args.
 		 */
 		using arg_types  = traits_type::arg_types;
 

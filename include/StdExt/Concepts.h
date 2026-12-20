@@ -36,48 +36,10 @@ namespace StdExt
 	};
 #	pragma endregion
 
-#	pragma region _MoveReferenceType
-	template<typename ...args_t>
-	struct _MoveReferenceType;
-
-	/**
-	 * @internal
-	 */
-	template<typename T>
-	struct _MoveReferenceType<T>
-	{
-		static constexpr bool value = std::is_rvalue_reference_v<T>;
-	};
-	
-	/**
-	 * @internal
-	 */
-	template<typename t_a, typename t_b>
-	struct _MoveReferenceType<t_a, t_b>
-	{
-		static constexpr bool value = std::is_rvalue_reference_v<t_a> && std::is_rvalue_reference_v<t_b>;
-	};
-	
-	/**
-	 * @internal
-	 */
-	template<typename t_a, typename t_b, typename ...test_rest>
-	struct _MoveReferenceType<t_a, t_b, test_rest...>
-	{
-		static constexpr bool value = std::is_rvalue_reference_v<t_a> && _MoveReferenceType<t_b, test_rest...>::value;
-	};
-	
-	/**
-	 * @internal
-	 */
-	template<typename ...args_t>
-	constexpr bool _MoveReferenceType_v = _MoveReferenceType<args_t...>::value;
-#	pragma endregion
-
-#pragma region _ImplicitlyConvertableTo
+#pragma region _ImplicitlyConvertibleTo
 
 	template<typename T>
-	class _ImplicitlyConvertableTo_func
+	class _ImplicitlyConvertibleTo_func
 	{
 	public:
 		void operator()(T val) {};
@@ -87,7 +49,7 @@ namespace StdExt
 	 * @internal
 	 */
 	template <typename T, typename from_t>
-	concept _ImplicitlyConvertableTo_concept = requires (_ImplicitlyConvertableTo_func<T> func, from_t from)
+	concept _ImplicitlyConvertibleTo_concept = requires (_ImplicitlyConvertibleTo_func<T> func, from_t from)
 	{
 		func(from);
 	};
@@ -96,15 +58,15 @@ namespace StdExt
 	 * @internal
 	 */
 	template<typename T, typename ...types_t>
-	struct _ImplicitlyConvertableTo;
+	struct _ImplicitlyConvertibleTo;
 
 	/**
 	 * @internal
 	 */
 	template <typename T, typename from_t>
-	struct _ImplicitlyConvertableTo<T, from_t>
+	struct _ImplicitlyConvertibleTo<T, from_t>
 	{
-		static constexpr bool value = _ImplicitlyConvertableTo_concept<T, from_t>;
+		static constexpr bool value = _ImplicitlyConvertibleTo_concept<T, from_t>;
 	};
 
 	/**
@@ -112,7 +74,7 @@ namespace StdExt
 	 */
 	template <typename T, typename from_t>
 		requires std::is_rvalue_reference_v<T> && std::is_rvalue_reference_v<from_t>
-	struct _ImplicitlyConvertableTo<T, from_t>
+	struct _ImplicitlyConvertibleTo<T, from_t>
 	{
 		static constexpr bool value = 
 			std::is_base_of_v<
@@ -125,26 +87,26 @@ namespace StdExt
 	 * @internal
 	 */
 	template <typename T, typename from_a, typename from_b>
-	struct _ImplicitlyConvertableTo<T, from_a, from_b>
+	struct _ImplicitlyConvertibleTo<T, from_a, from_b>
 	{
 		static constexpr bool value = 
-			_ImplicitlyConvertableTo<T, from_a>::value &&
-			_ImplicitlyConvertableTo<T, from_b>::value;
+			_ImplicitlyConvertibleTo<T, from_a>::value &&
+			_ImplicitlyConvertibleTo<T, from_b>::value;
 	};
 
 	/**
 	 * @internal
 	 */
 	template <typename to_t, typename from_a, typename from_b, typename ...type_rest>
-	struct _ImplicitlyConvertableTo<to_t, from_a, from_b, type_rest...>
+	struct _ImplicitlyConvertibleTo<to_t, from_a, from_b, type_rest...>
 	{
 		static constexpr bool value = 
-			_ImplicitlyConvertableTo<to_t, from_a>::value &&
-			_ImplicitlyConvertableTo<to_t, from_b, type_rest...>::value;
+			_ImplicitlyConvertibleTo<to_t, from_a>::value &&
+			_ImplicitlyConvertibleTo<to_t, from_b, type_rest...>::value;
 	};
 
 	template<typename to_t, typename ...types_t>
-	constexpr bool _ImplicitlyConvertableTo_v = _ImplicitlyConvertableTo<to_t, types_t...>::value;
+	constexpr bool _ImplicitlyConvertibleTo_v = _ImplicitlyConvertibleTo<to_t, types_t...>::value;
 #pragma endregion
 
 #	pragma region _interface_test
@@ -156,17 +118,6 @@ namespace StdExt
 	public:
 		virtual ~_interface_test() {}
 	};
-#	pragma endregion
-
-#	pragma region _specialization_of
-	template <typename T, template <typename...> class Z>
-	struct _specialization_of : std::false_type {};
-
-	template <typename... Args, template <typename...> class Z>
-	struct _specialization_of<Z<Args...>, Z> : std::true_type {};
-
-	template <typename T, template <typename...> class Z>
-	constexpr bool _specialization_of_v = _specialization_of<T,Z>::value;
 #	pragma endregion
 
 #pragma endregion
@@ -183,7 +134,7 @@ namespace StdExt
 	 *  Passes if all of the passed types are pointer types.
 	 */
 	template<typename T>
-	concept PointerType = (std::is_pointer_v<T>);
+	concept PointerType = std::is_pointer_v<T>;
 
 	/**
 	 * @brief
@@ -225,7 +176,7 @@ namespace StdExt
 	concept ConstReferenceType = ConstType<T> && ReferenceType<T>;
 
 	template<typename ...args_t>
-	concept MoveReferenceType = _MoveReferenceType_v<args_t...>;
+	concept MoveReferenceType = (std::is_rvalue_reference_v<args_t> && ...);
 
 	template<typename ...args_t>
 	concept Class = (std::is_class_v<args_t> && ...);
@@ -237,13 +188,16 @@ namespace StdExt
 	concept Polymorphic = std::is_polymorphic_v<T>;
 
 	/**
-	 * Passes if T has no member data of its own and is a polymophic type.  It means it is likely
-	 * to only define functions.
+	 * @brief
+	 *  Passes if T is a polymorphic class with no data members of its own,
+	 *  characterized by having the same size as a minimal vtable-only class.  This
+	 *  is indicative of an interface type: one that declares virtual functions
+	 *  but holds no state.
 	 */
 	template<typename T>
-	concept Interface = 
-		(sizeof(T) <= sizeof(_interface_test)) && std::is_class_v<T> &&
-		std::is_polymorphic_v<T>;
+	concept Interface =
+		(sizeof(T) == sizeof(_interface_test)) &&
+		std::is_polymorphic_v<T> && !std::is_final_v<T>;
 
 	/**
 	 * @brief
@@ -264,20 +218,7 @@ namespace StdExt
 	 *  Passes if T is either the same, a sub, or a super class of test_t.
 	 */
 	template<typename T, typename test_t>
-	concept InHeirarchyOf = SubclassOf<T, test_t> || SuperclassOf<T, test_t>;
-
-	/**
-	 * @brief
-	 *  Passes if T is specialization of the template type
-	 *  templ_t.
-	 * 
-	 * @code
-	 *	SpecializationOf<std::vector<int>, std::vector>;           // true;
-	 *	SpecializationOf<std::map<int, std::string>, std::vector>; // false;
-	 * @endcode
-	 */
-	template<typename T, template <typename...> class templ_t>
-	concept SpecializationOf = _specialization_of_v<T, templ_t>;
+	concept InHierarchyOf = SubclassOf<T, test_t> || SuperclassOf<T, test_t>;
 
 	/**
 	 * @brief
@@ -358,23 +299,23 @@ namespace StdExt
 
 	/**
 	 * @brief
-	 *  Passes if T is a scaler floating point type.
+	 *  Passes if T is a scalar floating point type.
 	 */
 	template<typename T>
 	concept FloatingPoint = AnyOf<T, float, double, float32_t, float64_t>;
 
 	/**
 	 * @brief
-	 *  Passes if T is a scaler signed type.
+	 *  Passes if T is a scalar signed type.
 	 */
 	template<typename T>
 	concept Signed =
-		AnyOf<T, char, short, int, long, long long, float, double> ||
+		AnyOf<T, signed char, short, int, long, long long, float, double> ||
 		FixedWidthSigned<T>;
 
 	/**
 	 * @brief
-	 *  Passes if T is a scaler unsigned type.
+	 *  Passes if T is a scalar unsigned type.
 	 */
 	template<typename T>
 	concept Unsigned =
@@ -383,21 +324,21 @@ namespace StdExt
 
 	/**
 	 * @brief
-	 *  Passes if T is a scaler integral type.
+	 *  Passes if T is a scalar integral type.
 	 */
 	template<typename T>
 	concept Integral = (Signed<T> || Unsigned<T>) && !FloatingPoint<T>;
 
 	/**
 	 * @brief
-	 *  Passes if T is a scaler signed integral type.
+	 *  Passes if T is a scalar signed integral type.
 	 */
 	template<typename T>
 	concept SignedIntegral = Signed<T> && !FloatingPoint<T>;
 
 	/**
 	 * @brief
-	 *  Passes if T is a scaler numeric type.
+	 *  Passes if T is a scalar numeric type.
 	 */
 	template<typename T>
 	concept Arithmetic = Signed<T> || Unsigned<T>;
@@ -411,10 +352,10 @@ namespace StdExt
 
 	/**
 	 * @brief
-	 *  Passes if T is a scaler or "primitive", or "fundamental" type.
+	 *  Passes if T is a scalar or "primitive", or "fundamental" type.
 	 */
 	template<typename T>
-	concept Scaler = 
+	concept Scalar = 
 		std::is_same_v<T, bool> || std::is_pointer_v<T> || std::is_enum_v<T> ||
 		Arithmetic<T>;
 
@@ -431,13 +372,13 @@ namespace StdExt
 
 	/**
 	 * @brief
-	 *  Passes if T has a default constructor or is a scaler type that is not an enumeration.
+	 *  Passes if T has a default constructor or is a scalar type that is not an enumeration.
 	 */
 	template<typename T>
-	concept DefaultConstructable = Scaler<T> || std::is_default_constructible_v<T> && !std::is_enum_v<T>;
+	concept DefaultConstructible = (Scalar<T> && !Enumeration<T>) || std::is_default_constructible_v<T>;
 
 	template<typename T>
-	concept MoveConstructable = std::is_move_constructible_v<T>;
+	concept MoveConstructible = std::is_move_constructible_v<T>;
 
 	template<typename T>
 	concept MoveAssignable = std::is_move_assignable_v<T>;
@@ -446,7 +387,7 @@ namespace StdExt
 	concept CopyAssignable = std::is_copy_assignable_v<T>;
 
 	template<typename T>
-	concept CopyConstructable = std::is_copy_constructible_v<T>;
+	concept CopyConstructible = std::is_copy_constructible_v<T>;
 
 	/**
 	 * @brief
@@ -473,7 +414,7 @@ namespace StdExt
 	 *  Passes if T is assignable from all of the provided types.
 	 */
 	template<typename T, typename ...args_t>
-	concept ImplicitlyConvertableTo = _ImplicitlyConvertableTo_v<T, args_t...>;
+	concept ImplicitlyConvertibleTo = _ImplicitlyConvertibleTo_v<T, args_t...>;
 
 	/**
 	 * @brief
@@ -520,24 +461,31 @@ namespace StdExt
 	
 	/**
 	 * @brief
-	 *  Passes if T is callable with args_t and returns a type that is assignable to
+	 *  Passes if T is directly callable with args_t and returns a type that is assignable to
 	 *  ret_t.  If ret_t is void, it just checks that T is callable with args_t
 	 *  regardless of what is returned.
+	 *
+	 * @details
+	 *  The callable is exercised through T&&, matching the value category
+	 *  std::declval<T>() would produce.  This means a plain (non-reference) T is
+	 *  tested as an rvalue, so call operators that are rvalue-ref-qualified
+	 *  (operator()(...) &&) are supported.  To test call operators that require
+	 *  an lvalue (operator()(...) &), pass T as an lvalue reference type.
 	 */
 	template<typename T, typename ret_t, typename ...args_t>
-	concept CallableWith = 
+	concept CallableWith =
 		(
 			NonVoid<ret_t> &&
-			requires (T& func, args_t ...args)
+			requires (T&& func, args_t ...args)
 			{
-				{ func(std::forward<args_t>(args)...) } -> std::convertible_to<ret_t>;
+				{ std::forward<T>(func)(std::forward<args_t>(args)...) } -> std::convertible_to<ret_t>;
 			}
 		) ||
 		(
 			std::is_same_v<void, ret_t> &&
-			requires (T& func, args_t ...args)
+			requires (T&& func, args_t ...args)
 			{
-				{ func(std::forward<args_t>(args)...) };
+				{ std::forward<T>(func)(std::forward<args_t>(args)...) };
 			}
 		);
 
