@@ -14,6 +14,7 @@
 #endif
 
 using namespace StdExt;
+using namespace StdExt::TemplateUtility;
 
 static int FreeExcept(float i)
 {
@@ -322,25 +323,25 @@ void testFunctionTraits()
 	#pragma endregion
 
 	#pragma region Function::arg_types
-	static_assert(std::same_as<Function<&TwoParamsFree>::arg_types,                       Types<int, float>>);
-	static_assert(std::same_as<Function<&ThreeParamsFree>::arg_types,                     Types<int, float, const std::string&>>);
-	static_assert(std::same_as<Function<&MultipleParams::TwoParamsStatic>::arg_types,     Types<int, float>>);
-	static_assert(std::same_as<Function<&MultipleParams::ThreeParamsStatic>::arg_types,   Types<int, float, const std::string&>>);
-	static_assert(std::same_as<Function<&MultipleParams::TwoParamsNonConst>::arg_types,   Types<int, float>>);
-	static_assert(std::same_as<Function<&MultipleParams::ThreeParamsNonConst>::arg_types, Types<int, float, const std::string&>>);
-	static_assert(std::same_as<Function<&MultipleParams::TwoParamsConst>::arg_types,      Types<int, float>>);
-	static_assert(std::same_as<Function<&MultipleParams::ThreeParamsConst>::arg_types,    Types<int, float, const std::string&>>);
+	static_assert(std::same_as<Function<&TwoParamsFree>::arg_types,                       Args<int, float>>);
+	static_assert(std::same_as<Function<&ThreeParamsFree>::arg_types,                     Args<int, float, const std::string&>>);
+	static_assert(std::same_as<Function<&MultipleParams::TwoParamsStatic>::arg_types,     Args<int, float>>);
+	static_assert(std::same_as<Function<&MultipleParams::ThreeParamsStatic>::arg_types,   Args<int, float, const std::string&>>);
+	static_assert(std::same_as<Function<&MultipleParams::TwoParamsNonConst>::arg_types,   Args<int, float>>);
+	static_assert(std::same_as<Function<&MultipleParams::ThreeParamsNonConst>::arg_types, Args<int, float, const std::string&>>);
+	static_assert(std::same_as<Function<&MultipleParams::TwoParamsConst>::arg_types,      Args<int, float>>);
+	static_assert(std::same_as<Function<&MultipleParams::ThreeParamsConst>::arg_types,    Args<int, float, const std::string&>>);
 	#pragma endregion
 
 	#pragma region FunctionTraits::arg_types
-	static_assert(std::same_as<decltype(FunctionTraits(&TwoParamsFree))::arg_types,                       Types<int, float>>);
-	static_assert(std::same_as<decltype(FunctionTraits(&ThreeParamsFree))::arg_types,                     Types<int, float, const std::string&>>);
-	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::TwoParamsStatic))::arg_types,     Types<int, float>>);
-	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::ThreeParamsStatic))::arg_types,   Types<int, float, const std::string&>>);
-	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::TwoParamsNonConst))::arg_types,   Types<int, float>>);
-	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::ThreeParamsNonConst))::arg_types, Types<int, float, const std::string&>>);
-	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::TwoParamsConst))::arg_types,      Types<int, float>>);
-	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::ThreeParamsConst))::arg_types,    Types<int, float, const std::string&>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&TwoParamsFree))::arg_types,                       Args<int, float>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&ThreeParamsFree))::arg_types,                     Args<int, float, const std::string&>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::TwoParamsStatic))::arg_types,     Args<int, float>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::ThreeParamsStatic))::arg_types,   Args<int, float, const std::string&>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::TwoParamsNonConst))::arg_types,   Args<int, float>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::ThreeParamsNonConst))::arg_types, Args<int, float, const std::string&>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::TwoParamsConst))::arg_types,      Args<int, float>>);
+	static_assert(std::same_as<decltype(FunctionTraits(&MultipleParams::ThreeParamsConst))::arg_types,    Args<int, float, const std::string&>>);
 	#pragma endregion
 
 	#pragma region Function::arg_count

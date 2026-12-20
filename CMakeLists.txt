@@ -202,4 +202,9 @@ if(DOXYGEN_FOUND)
 
 		USE_STAMP_FILE
 	)
+
+	# Redirect page, so the docs can be opened without digging through Docs/html.
+	file(WRITE ${DOXYGEN_OUTPUT_DIRECTORY}/index.html
+		[[<!DOCTYPE html><meta http-equiv="refresh" content="0; url=html/index.html">]]
+	)
 endif()

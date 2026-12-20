@@ -1,5 +1,6 @@
 #Doxygen Ignores
 /Docs/html
+/Docs/index.html
 
 #CMake Ignores
 /build
