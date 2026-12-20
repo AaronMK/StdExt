@@ -128,7 +128,8 @@ namespace StdExt::Collections
 		if ( source.size() > destination.size() )
 			throw std::out_of_range("Attempt to copy outside buffer range.");
 
-		copy_n(source.data(), destination.data(), source.size() );
+		// Qualified to prevent argument-dependent lookup from selecting std::copy_n.
+		Collections::copy_n(source.data(), destination.data(), source.size() );
 	}
 
 	template<typename T>

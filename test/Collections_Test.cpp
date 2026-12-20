@@ -12,6 +12,7 @@ using namespace StdExt::Test;
 using namespace StdExt::Collections;
 
 #include <array>
+#include <memory>
 #include <vector>
 #include <span>
 #include <string>
@@ -216,6 +217,152 @@ void testCollections()
 	TestBase::resetId();
 
 #	pragma region StdExt::Collections::Vector
+	{
+		using element_t = std::shared_ptr<int>;
+		using vector_t  = Vector<element_t, 2, true, 4>;
+		using other_t   = Vector<element_t, 6, false, 8>;
+
+		// The reference count of tracker, less one, is the number of living elements.
+		const element_t tracker = std::make_shared<int>(1);
+
+		const auto fill = [&](auto& vec, size_t count)
+		{
+			for (size_t i = 0; i < count; ++i)
+				vec.emplace_back(tracker);
+		};
+
+		const auto holds = [&](const auto& vec, size_t count)
+		{
+			if ( vec.size() != count )
+				return false;
+
+			for (size_t i = 0; i < count; ++i)
+			{
+				if ( vec[i] != tracker )
+					return false;
+			}
+
+			return true;
+		};
+
+		const auto living = [&]()
+		{
+			return static_cast<size_t>(tracker.use_count() - 1);
+		};
+
+		// Local in both types, local in only one, and on the heap in both.
+		for (size_t count : {1, 4, 20})
+		{
+			const std::string suffix = " (" + std::to_string(count) + " elements)";
+
+			const auto test_copy_move = [&]<typename source_t>(const std::string& type_desc)
+			{
+				const std::string end = type_desc + suffix;
+
+				testByCheck(
+					"Vector: Copy construction makes independent elements" + end,
+					[&]()
+					{
+						source_t source;
+						fill(source, count);
+						vector_t copy(source);
+
+						return
+							holds(source, count) && holds(copy, count) &&
+							copy.data() != source.data() && living() == 2 * count;
+					}
+				);
+
+				testByCheck(
+					"Vector: Move construction empties the source" + end,
+					[&]()
+					{
+						source_t source;
+						fill(source, count);
+						vector_t target(std::move(source));
+
+						const bool moved = 
+							holds(target, count) && source.size() == 0 && living() == count;
+
+						fill(source, count);
+						return moved && holds(source, count) && living() == 2 * count;
+					}
+				);
+
+				for (size_t target_count : {1, 20})
+				{
+					testByCheck(
+						"Vector: Copy assignment replaces elements" + end,
+						[&]()
+						{
+							source_t source;
+							vector_t target;
+							fill(source, count);
+							fill(target, target_count);
+							target = source;
+
+							return
+								holds(source, count) && holds(target, count) &&
+								target.data() != source.data() && living() == 2 * count;
+						}
+					);
+
+					testByCheck(
+						"Vector: Move assignment replaces elements" + end,
+						[&]()
+						{
+							source_t source;
+							vector_t target;
+							fill(source, count);
+							fill(target, target_count);
+							target = std::move(source);
+
+							return holds(target, count) && source.size() == 0 && living() == count;
+						}
+					);
+				}
+			};
+
+			test_copy_move.template operator()<vector_t>(", same type");
+			test_copy_move.template operator()<other_t>(", different parameters");
+
+			testByCheck(
+				"Vector: Self assignment keeps elements" + suffix,
+				[&]()
+				{
+					vector_t vec;
+					fill(vec, count);
+
+					vector_t& self = vec;
+					vec = self;
+					const bool copied = holds(vec, count);
+					vec = std::move(self);
+
+					return copied && holds(vec, count) && living() == count;
+				}
+			);
+		}
+
+		testByCheck(
+			"Vector: Elements survive moving between local and heap storage.",
+			[&]()
+			{
+				vector_t vec;
+				fill(vec, 20);
+				vec.resize(2);
+				const bool shrunk = holds(vec, 2) && living() == 2;
+				fill(vec, 18);
+
+				return shrunk && holds(vec, 20) && living() == 20;
+			}
+		);
+
+		testForResult<size_t>(
+			"Vector: All elements are destroyed with their vectors.",
+			0, living()
+		);
+	}
+
 	{
 		Vector<TestBase, 4, true, 4> test_vec;
 
