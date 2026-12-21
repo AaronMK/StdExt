@@ -37,6 +37,13 @@ namespace StdExt::Streams
 		void* expandForWrite(size_t byteLength);
 
 	private:
+		/**
+		 * @brief
+		 *  Ensures the buffer can hold byteLength bytes starting at the current
+		 *  seek position, growing it if needed.
+		 */
+		void reserve(size_t byteLength);
+
 		StdExt::Buffer mBuffer;
 		size_t mBytesWritten;
 		size_t mSeekPosition;

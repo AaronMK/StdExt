@@ -120,8 +120,13 @@ namespace StdExt
 
 	/*
 	 * @brief
-	 *  Reallocates an alligned allocation.  It is an error
-	 *  to reallocate at a different allignment.
+	 *  Reallocates an aligned allocation.  It is an error
+	 *  to reallocate at a different alignment.
+	 *
+	 * @details
+	 *  Behaves like realloc(): a null ptr makes a new allocation, a size of 0 frees
+	 *  ptr and returns nullptr, and on failure nullptr is returned and ptr is left
+	 *  allocated and unchanged.
 	 */
 	void* realloc_aligned(void* ptr, size_t size, size_t alignment);
 

@@ -62,7 +62,22 @@ namespace StdExt::Streams
 		static bool exists(const String& path);
 
 	private:
+		/**
+		 * @brief
+		 *  The last kind of operation on the file, so a positioning call can be made
+		 *  when switching between reading and writing, as the C standard requires.
+		 */
+		enum class LastOp
+		{
+			None,
+			Read,
+			Write
+		};
+
+		void prepareFor(LastOp op);
+
 		FILE* mFile;
+		LastOp mLastOp = LastOp::None;
 	};
 }
 

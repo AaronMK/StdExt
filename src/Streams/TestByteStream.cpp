@@ -25,7 +25,7 @@ namespace StdExt::Streams
 
 	void TestByteStream::seek(size_t position)
 	{
-		if (position < mMaxSeek)
+		if (position <= mMaxSeek)
 			mSeekPosition = position;
 		else
 			throw out_of_range("Attempted to seek outside the range of the stream.");

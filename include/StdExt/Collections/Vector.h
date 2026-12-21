@@ -431,34 +431,53 @@ namespace StdExt::Collections
 	};
 }
 
-namespace StdExt::Serialize
+/*
+ * Binary serialization of Vector.  These overloads are in the Collections namespace
+ * so that argument-dependent lookup finds them from generic helpers in
+ * Serialize::Binary, such as read<T>(stream), which are declared before this header.
+ * See "Class Templates" in Serialize/Binary/Binary.h.
+ */
+namespace StdExt::Collections
 {
-	namespace Binary
+	template<DefaultConstructible T, size_t local_size, bool auto_shrink, size_t block_size>
+	void read(
+		Serialize::Binary::ByteStream* stream,
+		Vector<T, local_size, auto_shrink, block_size>* out
+	)
 	{
-		template<DefaultConstructible T, size_t local_size, bool auto_shrink, size_t block_size>
-		void read(
-			ByteStream* stream,
-			Collections::Vector<T, local_size, auto_shrink, block_size>* out
-		)
-		{
-			uint32_t size = read<uint32_t>(stream);
-			out->resize(size);
+		using Serialize::Binary::read;
 
-			for(size_t i = 0; i < out->size(); ++i)
-				(*out)[i] = read<T>(stream);
-		}
+		uint32_t size = 0;
+		read<uint32_t>(stream, &size);
+		out->resize(size);
 
-		template<DefaultConstructible T, size_t local_size, bool auto_shrink, size_t block_size>
-		void write(
-			ByteStream* stream,
-			const Collections::Vector<T, local_size, auto_shrink, block_size>& val
-		)
-		{
-			write(stream, Number::convert<uint32_t>(val.size()));
-			for (size_t i = 0; i < val.size(); ++i)
-				write(stream, val[i]);
-		}
+		for(size_t i = 0; i < out->size(); ++i)
+			read(stream, &(*out)[i]);
 	}
+
+	template<DefaultConstructible T, size_t local_size, bool auto_shrink, size_t block_size>
+	void write(
+		Serialize::Binary::ByteStream* stream,
+		const Vector<T, local_size, auto_shrink, block_size>& val
+	)
+	{
+		using Serialize::Binary::write;
+
+		write<uint32_t>(stream, Number::convert<uint32_t>(val.size()));
+
+		for (size_t i = 0; i < val.size(); ++i)
+			write(stream, val[i]);
+	}
+}
+
+namespace StdExt::Serialize::Binary
+{
+	/*
+	 * Makes qualified calls such as Serialize::Binary::read(stream, &vector) find the
+	 * Vector overloads.
+	 */
+	using Collections::read;
+	using Collections::write;
 }
 
 #endif // !_STD_EXT_COLLECTIONS_VECTOR_H_

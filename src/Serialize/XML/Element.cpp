@@ -112,6 +112,10 @@ namespace StdExt::Serialize::XML
 		FileStream outFile;
 		outFile.open(path, false);
 
+		// An existing file is opened without truncation, so clear it to avoid
+		// leaving the end of longer, older contents after the new text.
+		outFile.clear();
+
 		String strElm = toString();
 		outFile.writeRaw(strElm.data(), Number::convert<size_t>(strElm.size()));
 	}

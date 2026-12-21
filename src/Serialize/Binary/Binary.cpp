@@ -3,6 +3,7 @@
 #include <StdExt/Serialize/Binary/Binary.h>
 
 #include <StdExt/Buffer.h>
+#include <StdExt/Number.h>
 #include <StdExt/Memory/Endianess.h>
 
 using namespace StdExt;
@@ -17,6 +18,8 @@ namespace StdExt::Serialize::Binary
 
 		if (0 != numVal && 1 != numVal)
 			throw FormatException("Boolean should have serialized value of either 0 or 1.");
+
+		*out = (1 == numVal);
 	}
 
 	template<>
@@ -176,7 +179,17 @@ namespace StdExt::Serialize::Binary
 	template<>
 	void write<std::u8string>(ByteStream* stream, const std::u8string &val)
 	{
-		uint32_t length = static_cast<uint32_t>(val.length());
+		uint32_t length = Number::convert<uint32_t>(val.length());
+
+		write(stream, length);
+		stream->writeRaw(val.data(), length);
+	}
+
+	template<>
+	void write<std::string_view>(ByteStream* stream, const std::string_view &val)
+	{
+		// Uses the same format as std::u8string, a 32-bit length followed by the characters.
+		uint32_t length = Number::convert<uint32_t>(val.length());
 
 		write(stream, length);
 		stream->writeRaw(val.data(), length);

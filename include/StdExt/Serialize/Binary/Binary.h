@@ -15,11 +15,13 @@
  * Adding Support for New Datatypes
  * ------------------
  *
- * To add serialization support for new types, add specializations
- * read<T>() and write<T>() into the Serialize::Binary namespace.
- * These functions can simply utilize Bytestream::readRaw()
- * and Bytestream::writeRaw(), but they can also chain other read and write
- * specializations.  Take the following types for example:
+ * To add serialization support for new types, add explicit specializations of
+ * read<T>() and write<T>() into the StdExt::Serialize::Binary namespace.
+ * These functions can simply utilize ByteStream::readRaw() and
+ * ByteStream::writeRaw(), but they can also chain other read and write
+ * specializations.  Failures are reported by throwing an exception, which the
+ * built-in specializations and ByteStream already do.  Take the following
+ * types for example:
  *
  * @code
  * struct xyCoord
@@ -31,83 +33,62 @@
  * struct WindowPos
  * {
  * 	xyCoord topLeft;
- * 	int16_t witdth;
+ * 	int16_t width;
  * 	int16_t height; 
  * };
  * @endcode 
  *
- * The following code would add serialization support for these types:
+ * The following code would add serialization support for these types.  The
+ * specializations are marked inline because they are defined in a header:
  *
  * @code
- * namespace StdExt::Serialize
- *	{
- *		template<>
- *		bool read<xyCoord>(ByteStream* stream, xyCoord *out)
- *		{
- *			xyCoord tmpOut;
- *			seek_t backSeek = stream->getSeekPosition();
- * 
- *			if (read<int16_t>(stream, &tmpOut.x) && read<int16_t>(stream, &tmpOut.y))
- *			{
- *				if (out)
- *					*out = tmpOut;
+ * namespace StdExt::Serialize::Binary
+ * {
+ * 	template<>
+ * 	inline void read<xyCoord>(ByteStream* stream, xyCoord* out)
+ * 	{
+ * 		read<int16_t>(stream, &out->x);
+ * 		read<int16_t>(stream, &out->y);
+ * 	}
  *
- *				return true;
- *			}
+ * 	template<>
+ * 	inline void write<xyCoord>(ByteStream* stream, const xyCoord& val)
+ * 	{
+ * 		write<int16_t>(stream, val.x);
+ * 		write<int16_t>(stream, val.y);
+ * 	}
  *
- *			stream->seek(backSeek);
- *			return false;
- *		}
+ * 	template<>
+ * 	inline void read<WindowPos>(ByteStream* stream, WindowPos* out)
+ * 	{
+ * 		read<xyCoord>(stream, &out->topLeft);
+ * 		read<int16_t>(stream, &out->width);
+ * 		read<int16_t>(stream, &out->height);
+ * 	}
  *
- *		template<>
- *		bool write<xyCoord>(ByteStream* stream, const xyCoord &val)
- *		{
- *			seek_t backSeek = stream->getSeekPosition();
- *
- *			if (write<int16_t>(stream, val.x) && write<int16_t>(stream, val.y))
- *				return true;
- *
- *			stream->seek(backSeek);
- *			return false;
- *		}
- *
- *		template<>
- *		bool read<WindowPos>(ByteStream* stream, WindowPos *out)
- *		{
- *			WindowPos tmpOut;
- *			seek_t backSeek = stream->getSeekPosition();
- *
- *			if ( read<xyCoord>(stream, &tmpOut.topLeft) &&
- *			     read<int16_t>(stream, &tmpOut.witdth) && 
- *			     read<int16_t>(stream, &tmpOut.height))
- *			{
- *				if (out)
- *					*out = tmpOut;
- *
- *				return true;
- *			}
- *
- *			stream->seek(backSeek);
- *			return false;
- *		}
- *
- *		template<>
- *		bool write<WindowPos>(ByteStream* stream, const WindowPos &val)
- *		{
- *			seek_t backSeek = stream->getSeekPosition();
- *
- *			if ( write<xyCoord>(stream, val.topLeft) &&
- *			     write<int16_t>(stream, val.witdth) &&
- *			     write<int16_t>(stream, val.height))
- *			{
- *				return true;
- *			}
- *
- *			stream->seek(backSeek);
- *			return false;
- *		}
- *	}
+ * 	template<>
+ * 	inline void write<WindowPos>(ByteStream* stream, const WindowPos& val)
+ * 	{
+ * 		write<xyCoord>(stream, val.topLeft);
+ * 		write<int16_t>(stream, val.width);
+ * 		write<int16_t>(stream, val.height);
+ * 	}
+ * }
  * @endcode
+ *
+ * Class Templates
+ * ------------------
+ *
+ * A class template cannot use explicit specializations, since function templates
+ * cannot be partially specialized.  Instead, declare read() and write() overloads
+ * in the same namespace as the class template.  The generic helpers in this
+ * namespace, such as read<T>(stream), only find overloads declared after them
+ * through argument-dependent lookup, which searches the namespace of the type
+ * being serialized.  Add using-declarations into this namespace so qualified calls
+ * such as Serialize::Binary::read() also find them.  Inside the overloads, read
+ * or write elements with a using-declaration of the Serialize::Binary function
+ * followed by an unqualified call, so that elements which are themselves class
+ * templates are also found.  Collections::Vector is an example.
  */
 namespace StdExt::Serialize::Binary
 {
@@ -123,19 +104,14 @@ namespace StdExt::Serialize::Binary
 	/**
 	 * @brief
 	 *  Reads data from the passed stream and de-serializes that data into a T value
-	 *  that is stored in out.  If successful true is returned and stream remains
-	 *  seeked passed the data read.  If unsuccessful, false is returned, and if the stream
-	 *  has seeking support, is returned to its original seek position.
-	 *
-	 *  If out is a nullptr, the function should read as it normally would including seeking
-	 *  of the stream if the read would be successful, just not storing the value as it
-	 *  normally would.
+	 *  that is stored in out.  If successful, the stream remains seeked past the data
+	 *  read.  If unsuccessful, an exception is thrown.
 	 *
 	 *  If the read is not successful, the object to which out points should remain unchanged,
 	 *  but in the interest of simplifying code, this is not required.
 	 *  
-	 *  This function must be specialized for type support.  Otherwise, the default
-	 *  implementation will be compiled and generate an error. 
+	 *  This function must be specialized or overloaded for type support.  Otherwise,
+	 *  the deleted default will be selected and generate a compile error.
 	 */
 	template<typename T>
 	void read(ByteStream* stream, T *out) = delete;
@@ -143,12 +119,12 @@ namespace StdExt::Serialize::Binary
 	/**
 	 * @brief
 	 *  Serializes the passed T value and writes that data to the passed stream. 
-	 *  If successful true is returned and stream remains seeked passed the data
-	 *  read.  If unsuccessful, false is returned. If the stream
-	 *  has seeking support, is returned to its original seek position.
+	 *  If successful, the stream remains seeked past the data written.  If
+	 *  unsuccessful, an exception is thrown.
 	 *
-	 *  For non-enumeration types, this function must be specialized for type support.  
-	 *  Otherwise, the default implementation will generate a static assertion failure.
+	 *  For non-enumeration types, this function must be specialized or overloaded for
+	 *  type support.  Otherwise, the deleted default will be selected and generate a
+	 *  compile error.
 	 */
 	template<typename T>
 	void write(ByteStream* stream, const T &val) = delete;
@@ -230,92 +206,15 @@ namespace StdExt::Serialize::Binary
 
 	//////////////////////
 
-	template<typename... tuple_types>
-	struct TupleReader
-	{
-		typedef std::tuple<tuple_types...> tuple_t;
-		static constexpr size_t tuple_size = sizeof...(tuple_types);
-
-		ByteStream* mInStream;
-		tuple_t* mOutTuple;
-
-		template<size_t index>
-		void readIndex()
-		{
-			std::get<index>(*mOutTuple) =
-				read<std::tuple_element<index, tuple_t>::type>(mInStream);
-		}
-
-		template<size_t index>
-		void read()
-		{
-			readIndex<index>();
-
-			if constexpr (index < tuple_size - 1)
-				read<index + 1>();
-		}
-
-		TupleReader(tuple_t* outTuple, ByteStream* inStream)
-		{
-			mInStream = inStream;
-			mOutTuple = outTuple;
-
-			read<0>();
-		}
-	};
-
-	template<typename... tuple_types>
-	struct TupleWriter
-	{
-		typedef std::tuple<tuple_types...> tuple_t;
-		static constexpr size_t tuple_size = sizeof...(tuple_types);
-
-		ByteStream* mOutStream;
-		const tuple_t* mInTuple;
-
-		template<size_t index>
-		void writeIndex()
-		{
-			write(mOutStream, std::get<index>(*mInTuple));
-		}
-
-		template<size_t index>
-		void write()
-		{
-			writeIndex<index>();
-			
-			if constexpr (index < tuple_size - 1)
-				writeIndex<index + 1>();
-		}
-
-		TupleWriter(const tuple_t* inTuple, ByteStream* outStream)
-		{
-			mInTuple = inTuple;
-			mOutStream = outStream;
-
-			write<0>();
-		}
-	};
-
-	template<typename... tuple_types>
-	std::tuple<tuple_types...> readTuple(ByteStream* stream)
-	{
-		std::tuple<tuple_types...> outTuple;
-		TupleReader<tuple_types...> reader(&outTuple, stream);
-
-		return outTuple;
-	}
-
-	template<typename... tuple_types>
-	void writeTuple(const std::tuple<tuple_types...>& outTuple, ByteStream* stream)
-	{
-		TupleWriter<tuple_types...> writer(&outTuple, stream);
-	}
-
 	template<Enumeration T>
-	T read(ByteStream* stream, T* out)
+	void read(ByteStream* stream, T* out)
 	{
-		*out = (T)read<std::underlying_type_t<T>>(stream);
+		// Uses the two-argument form because the single-argument read<T>(stream)
+		// is declared later in this file, so it is not visible from here.
+		std::underlying_type_t<T> raw_value{};
+		read<std::underlying_type_t<T>>(stream, &raw_value);
+
+		*out = static_cast<T>(raw_value);
 	}
 
 	template<Enumeration T>
@@ -345,6 +244,47 @@ namespace StdExt::Serialize::Binary
 		read(stream, &out);
 
 		return out;
+	}
+
+	/**
+	 * @brief
+	 *  Reads each element of a tuple in order.
+	 *
+	 * @details
+	 *  Elements are read with unqualified calls so that overloads for class templates,
+	 *  found by argument-dependent lookup, are used as well as specializations in
+	 *  this namespace.
+	 */
+	template<DefaultConstructible... tuple_types>
+	std::tuple<tuple_types...> readTuple(ByteStream* stream)
+	{
+		std::tuple<tuple_types...> outTuple;
+
+		std::apply(
+			[stream](tuple_types&... elements)
+			{
+				(read(stream, &elements), ...);
+			},
+			outTuple
+		);
+
+		return outTuple;
+	}
+
+	/**
+	 * @brief
+	 *  Writes each element of a tuple in order.
+	 */
+	template<typename... tuple_types>
+	void writeTuple(const std::tuple<tuple_types...>& inTuple, ByteStream* stream)
+	{
+		std::apply(
+			[stream](const tuple_types&... elements)
+			{
+				(write(stream, elements), ...);
+			},
+			inTuple
+		);
 	}
 }
 

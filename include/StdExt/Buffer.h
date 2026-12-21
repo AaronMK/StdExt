@@ -73,11 +73,11 @@ namespace StdExt
 
 		/**
 		 * @brief
-		 *  Destroys any data in this buffer, and takes onwership of the data in other.
+		 *  Destroys any data in this buffer, and takes ownership of the data in other.
 		 *  When completed, the allocated memory will be the same size as the starting
-		    size for other, and other will contain no data.
+		 *  size for other, and other will contain no data.
 		 */
-		Buffer& operator=(Buffer&& other);
+		Buffer& operator=(Buffer&& other) noexcept;
 
 		/**
 		 * @brief

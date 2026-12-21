@@ -23,7 +23,8 @@ namespace StdExt::Streams
 		if (nullptr == beginning)
 			throw std::invalid_argument("Parameter beginning cannot be null.");
 
-		setFlags(MEMORY_BACKED | CAN_SEEK);
+		// The memory is const, so the stream must not write to it.
+		setFlags(READ_ONLY | MEMORY_BACKED | CAN_SEEK);
 
 		mData = const_cast<void*>(beginning);
 		mSize = (nullptr != mData) ? size : 0;
@@ -61,16 +62,17 @@ namespace StdExt::Streams
 	{
 		if (nullptr == mData)
 			throw invalid_operation("Attempting to read on an uninitialized MemoryStream.");
-		
-		if ((mSeekPosition + byteLength) <= mSize)
-		{
-			if (destination)
-				memcpy(destination, &((char*)mData)[mSeekPosition], byteLength);
-			
-			mSeekPosition += byteLength;
-		}
 
-		throw out_of_range("Attempted to read passed the end of the MemoryStream.");
+		if ((getFlags() & WRITE_ONLY) != 0)
+			throw invalid_operation("Attempting to read a write-only stream.");
+		
+		if (byteLength > bytesAvailable())
+			throw out_of_range("Attempted to read past the end of the MemoryStream.");
+
+		if (destination && byteLength > 0)
+			memcpy(destination, &((char*)mData)[mSeekPosition], byteLength);
+			
+		mSeekPosition += byteLength;
 	}
 
 	void MemoryStream::writeRaw(const void* data, size_t byteLength)
@@ -82,20 +84,23 @@ namespace StdExt::Streams
 			throw invalid_operation("Attempting to write on a readonly stream.");
 
 
-		if ((mSeekPosition + byteLength) > mSize)
-			throw out_of_range("Attempted to write passed the end of the MemoryStream.");
+		if (byteLength > bytesAvailable())
+			throw out_of_range("Attempted to write past the end of the MemoryStream.");
 
-		memcpy(&((char*)mData)[mSeekPosition], data, byteLength);
+		if (byteLength > 0)
+			memcpy(&((char*)mData)[mSeekPosition], data, byteLength);
+
 		mSeekPosition += byteLength;
 	}
 
 	void MemoryStream::seek(size_t position)
 	{
 		if (nullptr == mData)
-			throw invalid_operation("Attempting to seek on an uninitialized MemoryrStream.");
+			throw invalid_operation("Attempting to seek on an uninitialized MemoryStream.");
 
-		if (position >= mSize)
-			throw out_of_range("Attempted to sek passed the end of the MemoryStream.");
+		// Seeking to the end is allowed, and leaves no bytes available.
+		if (position > mSize)
+			throw out_of_range("Attempted to seek past the end of the MemoryStream.");
 
 		mSeekPosition = position;
 	}
@@ -107,16 +112,15 @@ namespace StdExt::Streams
 
 	size_t MemoryStream::bytesAvailable() const
 	{
-		size_t ret = mSize - mSeekPosition;
-		return ret;
+		return mSize - mSeekPosition;
 	}
 
 	bool MemoryStream::canRead(size_t numBytes)
 	{
-		if (nullptr == mData)
+		if (nullptr == mData || (getFlags() & WRITE_ONLY) != 0)
 			return false;
 		
-		return ((mSeekPosition + numBytes) <= mSize);
+		return (numBytes <= bytesAvailable());
 	}
 
 	bool MemoryStream::canWrite(size_t numBytes, bool autoExpand)
@@ -124,13 +128,13 @@ namespace StdExt::Streams
 		if (nullptr == mData)
 			return false;
 
-		return ((getFlags() | READ_ONLY) == 0) ? ((mSeekPosition + numBytes) <= mSize) : false;
+		return ((getFlags() & READ_ONLY) == 0) ? (numBytes <= bytesAvailable()) : false;
 	}
 
 	void MemoryStream::clear()
 	{
-		if ((getFlags() | READ_ONLY) != 0)
-			throw invalid_operation("Attepmted to clear a read-only stream.");
+		if ((getFlags() & READ_ONLY) != 0)
+			throw invalid_operation("Attempted to clear a read-only stream.");
 
 		seek(0);
 	}

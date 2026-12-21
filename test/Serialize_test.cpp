@@ -98,6 +98,54 @@ namespace StdExt::Serialize
 	}
 }
 
+// The types and specializations below mirror the example in the
+// "Adding Support for New Datatypes" documentation of Binary.h.
+struct xyCoord
+{
+	int16_t x;
+	int16_t y;
+};
+
+struct WindowPos
+{
+	xyCoord topLeft;
+	int16_t width;
+	int16_t height;
+};
+
+namespace StdExt::Serialize::Binary
+{
+	template<>
+	inline void read<xyCoord>(ByteStream* stream, xyCoord* out)
+	{
+		read<int16_t>(stream, &out->x);
+		read<int16_t>(stream, &out->y);
+	}
+
+	template<>
+	inline void write<xyCoord>(ByteStream* stream, const xyCoord& val)
+	{
+		write<int16_t>(stream, val.x);
+		write<int16_t>(stream, val.y);
+	}
+
+	template<>
+	inline void read<WindowPos>(ByteStream* stream, WindowPos* out)
+	{
+		read<xyCoord>(stream, &out->topLeft);
+		read<int16_t>(stream, &out->width);
+		read<int16_t>(stream, &out->height);
+	}
+
+	template<>
+	inline void write<WindowPos>(ByteStream* stream, const WindowPos& val)
+	{
+		write<xyCoord>(stream, val.topLeft);
+		write<int16_t>(stream, val.width);
+		write<int16_t>(stream, val.height);
+	}
+}
+
 template<Arithmetic T>
 void testArithmeticBinary()
 {
@@ -232,6 +280,141 @@ void testSerialize()
 					deserialized[1] == -22 &&
 					deserialized[2] == 33;
 			}
+		);
+
+		bs.seek(0);
+		vector_t returned = Serialize::Binary::read<vector_t>(&bs);
+
+		testByCheck(
+			"Binary Serialization of Collections::Vector through the generic read<T>(stream).",
+			[&]()
+			{
+				return
+					returned.size() == 3 &&
+					returned[0] == 11 &&
+					returned[1] == -22 &&
+					returned[2] == 33;
+			}
+		);
+	}
+
+	{
+		using inner_t  = Collections::Vector<int32_t>;
+		using nested_t = Collections::Vector<inner_t>;
+
+		nested_t original;
+		original.emplace_back();
+		original[0].emplace_back(1);
+		original.emplace_back();
+		original[1].emplace_back(2);
+		original[1].emplace_back(3);
+
+		BufferedStream bs;
+		Serialize::Binary::write(&bs, original);
+		bs.seek(0);
+
+		nested_t deserialized;
+		Serialize::Binary::read(&bs, &deserialized);
+
+		testByCheck(
+			"Binary Serialization of nested Collections::Vector",
+			[&]()
+			{
+				return
+					deserialized.size() == 2 &&
+					deserialized[0].size() == 1 &&
+					deserialized[0][0] == 1 &&
+					deserialized[1].size() == 2 &&
+					deserialized[1][0] == 2 &&
+					deserialized[1][1] == 3;
+			}
+		);
+	}
+
+	{
+		enum class TestEnum : uint16_t
+		{
+			First  = 3,
+			Second = 500
+		};
+
+		BufferedStream bs;
+		Serialize::Binary::write(&bs, TestEnum::Second);
+		bs.seek(0);
+
+		TestEnum deserialized = TestEnum::First;
+		Serialize::Binary::read(&bs, &deserialized);
+
+		testForResult<TestEnum>(
+			"Binary Serialization of an enumeration",
+			TestEnum::Second, deserialized
+		);
+	}
+
+	{
+		WindowPos original{ { -3, 4 }, 640, 480 };
+
+		BufferedStream bs;
+		Serialize::Binary::write(&bs, original);
+		bs.seek(0);
+
+		auto deserialized = Serialize::Binary::read<WindowPos>(&bs);
+
+		testByCheck(
+			"Binary Serialization following the documented example for new datatypes.",
+			[&]()
+			{
+				return
+					deserialized.topLeft.x == -3 &&
+					deserialized.topLeft.y == 4 &&
+					deserialized.width == 640 &&
+					deserialized.height == 480;
+			}
+		);
+	}
+
+	{
+		enum class TupleEnum : uint8_t
+		{
+			Alpha = 1,
+			Beta  = 7
+		};
+
+		using vector_t = Collections::Vector<int32_t>;
+		using tuple_t  = std::tuple<int32_t, TupleEnum, vector_t, uint16_t>;
+
+		vector_t vec;
+		vec.emplace_back(4);
+		vec.emplace_back(5);
+
+		tuple_t original(-12, TupleEnum::Beta, vec, uint16_t(900));
+
+		BufferedStream bs;
+		Serialize::Binary::writeTuple(original, &bs);
+		size_t written_size = bs.getSeekPosition();
+		bs.seek(0);
+
+		auto deserialized = Serialize::Binary::readTuple<int32_t, TupleEnum, vector_t, uint16_t>(&bs);
+
+		testByCheck(
+			"Binary Serialization of a tuple writes and reads every element.",
+			[&]()
+			{
+				const vector_t& out_vec = std::get<2>(deserialized);
+
+				return
+					std::get<0>(deserialized) == -12 &&
+					std::get<1>(deserialized) == TupleEnum::Beta &&
+					out_vec.size() == 2 &&
+					out_vec[0] == 4 &&
+					out_vec[1] == 5 &&
+					std::get<3>(deserialized) == 900;
+			}
+		);
+
+		testForResult<size_t>(
+			"Binary Serialization of a tuple consumes exactly the written data.",
+			bs.getSeekPosition(), written_size
 		);
 	}
 

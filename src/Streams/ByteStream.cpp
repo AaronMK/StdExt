@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <assert.h>
+#include <limits>
+#include <stdexcept>
 
 using namespace std;
 
@@ -26,29 +28,35 @@ namespace StdExt::Streams
 
 	void* ByteStream::dataPtr(size_t seekPos) const
 	{
-		throw not_supported("Stream does support direct addressing of data.");
+		throw not_supported("Stream does not support direct addressing of data.");
 	}
 
 	void ByteStream::skip(size_t byteLength)
 	{
-		try
+		// Decide by the CAN_SEEK flag rather than by catching an exception from seek(),
+		// since an exception there can also mean the skip would go past the end.
+		if ((mFlags & CAN_SEEK) != 0)
 		{
-			seek(getSeekPosition() + byteLength);
-		}
-		catch (invalid_operation)
-		{
-			constexpr size_t BufferSize = 256;
-			
-			size_t BytesRemaining = byteLength;
-			char Buffer[BufferSize];
-			
-			while (BytesRemaining > 0)
-			{
-				size_t ReadAmt = std::min(BufferSize, BytesRemaining);
-				readRaw(Buffer, ReadAmt);
+			size_t position = getSeekPosition();
 
-				BytesRemaining -= ReadAmt;
-			}
+			if (byteLength > std::numeric_limits<size_t>::max() - position)
+				throw out_of_range("Attempted to skip past the end of the stream.");
+
+			seek(position + byteLength);
+			return;
+		}
+
+		constexpr size_t BufferSize = 256;
+		
+		size_t BytesRemaining = byteLength;
+		char Buffer[BufferSize];
+		
+		while (BytesRemaining > 0)
+		{
+			size_t ReadAmt = std::min(BufferSize, BytesRemaining);
+			readRaw(Buffer, ReadAmt);
+
+			BytesRemaining -= ReadAmt;
 		}
 	}
 
@@ -64,7 +72,7 @@ namespace StdExt::Streams
 
 	void ByteStream::seek(size_t position)
 	{
-		throw not_supported("Stream does not seeking.");
+		throw not_supported("Stream does not support seeking.");
 	}
 
 	size_t ByteStream::getSeekPosition() const

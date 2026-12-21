@@ -1,7 +1,9 @@
 #include <StdExt/Streams/BufferedStream.h>
 
-#include <stdexcept>
+#include <algorithm>
 #include <cstring>
+#include <limits>
+#include <stdexcept>
 
 using namespace std;
 
@@ -24,14 +26,14 @@ namespace StdExt::Streams
 	void* BufferedStream::dataPtr(size_t seekPos) const
 	{
 		if (seekPos >= mBytesWritten)
-			throw out_of_range("Attempted to seek out of the rnage of the stream.");
+			throw out_of_range("Attempted to seek out of the range of the stream.");
 
 		return ((char*)mBuffer.data() + seekPos);
 	}
 
 	void BufferedStream::readRaw(void* destination, size_t byteLength)
 	{
-		if (mSeekPosition + byteLength > mBytesWritten)
+		if (byteLength > bytesAvailable())
 			throw out_of_range("Attempted to read beyond the range of the stream.");
 
 		if (0 < byteLength)
@@ -43,20 +45,18 @@ namespace StdExt::Streams
 
 	void BufferedStream::writeRaw(const void* data, size_t byteLength)
 	{
-		if (mSeekPosition + byteLength >= mBuffer.size())
-			mBuffer.resize((mSeekPosition + byteLength) / BLOCK_SIZE + BLOCK_SIZE);
+		if (0 == byteLength)
+			return;
 
-		memcpy((char*)mBuffer.data() + mSeekPosition, data, byteLength);
-		mSeekPosition += byteLength;
-
-		if (mBytesWritten <= mSeekPosition)
-			mBytesWritten = mSeekPosition;
+		memcpy(expandForWrite(byteLength), data, byteLength);
 	}
 
 	void BufferedStream::seek(size_t position)
 	{
-		if (position >= mBytesWritten)
-			throw out_of_range("Attempted to seek out of the rnage of the stream.");
+		// Seeking to the end of the written data is allowed, since that is where
+		// the next write appends.
+		if (position > mBytesWritten)
+			throw out_of_range("Attempted to seek out of the range of the stream.");
 
 		mSeekPosition = position;
 	}
@@ -68,17 +68,31 @@ namespace StdExt::Streams
 
 	size_t BufferedStream::bytesAvailable() const
 	{
-		return mBytesWritten - mSeekPosition - 1;
+		return mBytesWritten - mSeekPosition;
 	}
 
 	bool BufferedStream::canRead(size_t numBytes)
 	{
-		return (mSeekPosition + numBytes < mBytesWritten);
+		return (numBytes <= bytesAvailable());
 	}
 
 	bool BufferedStream::canWrite(size_t numBytes, bool autoExpand)
 	{
-		return (autoExpand || (mSeekPosition + numBytes < mBuffer.size()));
+		if (numBytes <= mBuffer.size() - mSeekPosition)
+			return true;
+
+		if (!autoExpand)
+			return false;
+
+		try
+		{
+			reserve(numBytes);
+			return true;
+		}
+		catch (const std::exception&)
+		{
+			return false;
+		}
 	}
 
 	void BufferedStream::clear()
@@ -90,15 +104,35 @@ namespace StdExt::Streams
 
 	void* BufferedStream::expandForWrite(size_t byteLength)
 	{
-		if (mSeekPosition + byteLength >= mBuffer.size())
-			mBuffer.resize((mSeekPosition + byteLength) / BLOCK_SIZE + BLOCK_SIZE);
+		reserve(byteLength);
 		
 		void* ret = (char*)mBuffer.data() + mSeekPosition;
 		mSeekPosition += byteLength;
 
-		if (mBytesWritten <= mSeekPosition)
+		if (mBytesWritten < mSeekPosition)
 			mBytesWritten = mSeekPosition;
 
 		return ret;
+	}
+
+	void BufferedStream::reserve(size_t byteLength)
+	{
+		if (byteLength > numeric_limits<size_t>::max() - mSeekPosition)
+			throw length_error("BufferedStream size would exceed the maximum of size_t.");
+
+		size_t required = mSeekPosition + byteLength;
+
+		if (required <= mBuffer.size())
+			return;
+
+		// Grow geometrically so a series of small writes takes amortized
+		// constant time, rounding up to a whole number of blocks.
+		size_t next_size = std::max(required, mBuffer.size() * 2);
+		size_t remainder = next_size % BLOCK_SIZE;
+
+		if (0 != remainder && next_size <= numeric_limits<size_t>::max() - (BLOCK_SIZE - remainder))
+			next_size += BLOCK_SIZE - remainder;
+
+		mBuffer.resize(next_size);
 	}
 }

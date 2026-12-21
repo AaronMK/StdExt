@@ -535,7 +535,7 @@ namespace StdExt::Serialize::Binary
 		if constexpr (std::endian::native == std::endian::big)
 		{
 			Collections::Vector<char_t, 64> buffer;
-			buffer.resize(val.size);
+			buffer.resize(val.size());
 
 			for (size_t i = 0; i < length; ++i)
 				buffer[i] = swap_endianness(val[i]);

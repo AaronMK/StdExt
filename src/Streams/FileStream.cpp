@@ -3,6 +3,7 @@
 
 #include <stdexcept>
 #include <filesystem>
+#include <utility>
 
 #ifndef _CRT_SECURE_NO_WARNINGS
 #	define _CRT_SECURE_NO_WARNINGS
@@ -92,9 +93,11 @@ namespace StdExt::Streams
 	}
 
 	FileStream::FileStream(FileStream &&other)
+		: ByteStream(other),
+		  mFile(std::exchange(other.mFile, nullptr)),
+		  mLastOp(std::exchange(other.mLastOp, LastOp::None))
 	{
-		mFile = other.mFile;
-		other.mFile = nullptr;
+		other.setFlags(INVALID);
 	}
 
 	FileStream::~FileStream()
@@ -113,13 +116,20 @@ namespace StdExt::Streams
 		if (nullptr == mFile)
 			throw invalid_operation("Attempting to read on an unopened file.");
 
-		size_t byteCount = byteLength;
-		size_t elementsRead = fread(destination, byteCount, 1, mFile);
+		prepareFor(LastOp::Read);
+		size_t bytesRead = fread(destination, 1, byteLength, mFile);
 
-		if (elementsRead != byteCount)
+		if (bytesRead != byteLength)
 		{
-			if (0 != feof(mFile))
-				throw out_of_range("Attempted to read passed the end of the file.");
+			bool at_end = (0 != feof(mFile));
+
+			// Return to where the read started, as documented for failed reads.
+			clearerr(mFile);
+			fseek(mFile, -Number::convert<long>(bytesRead), SEEK_CUR);
+			mLastOp = LastOp::None;
+
+			if (at_end)
+				throw out_of_range("Attempted to read past the end of the file.");
 			else
 				throw std::runtime_error("Unknown file error.");
 		}
@@ -133,80 +143,71 @@ namespace StdExt::Streams
 		if ((getFlags() & READ_ONLY) != 0)
 			throw invalid_operation("Attempting to write on a read only stream.");
 
-		size_t byteCount = byteLength;
-		size_t elementsWritten = fwrite(data, byteCount, 1, mFile);
+		if (0 == byteLength)
+			return;
 
-		if (elementsWritten != 1)
-		{
-			if (0 != feof(mFile))
-				throw out_of_range("Attempted to write passed the end of the file.");
-			else
-				throw std::runtime_error("Unknown file error.");
-		}
+		prepareFor(LastOp::Write);
+
+		if (fwrite(data, 1, byteLength, mFile) != byteLength)
+			throw std::runtime_error("Failed to write to the file.");
 	}
 
 	void FileStream::seek(size_t position)
 	{
+		if (nullptr == mFile)
+			throw invalid_operation("Attempting to seek on an unopened file.");
+
 		long l_position = Number::convert<long>(position);
 
-		// Check for overflow
 		if (0 != fseek(mFile, l_position, SEEK_SET))
 			throw out_of_range("Attempted to seek outside the bounds of the file.");
+
+		mLastOp = LastOp::None;
 	}
 
 	size_t FileStream::getSeekPosition() const
 	{
-		if (nullptr != mFile)
-			return ftell(mFile);
+		if (nullptr == mFile)
+			return 0;
 
-		return 0;
+		long position = ftell(mFile);
+
+		if (position < 0)
+			throw std::runtime_error("Failed to get the position in the file.");
+
+		return static_cast<size_t>(position);
 	}
 
 	size_t FileStream::bytesAvailable() const
 	{
-		FileStream* nonConstFile = const_cast<FileStream*>(this);
+		if (nullptr == mFile)
+			return 0;
 
-		size_t currentSeek = nonConstFile->getSeekPosition();
-		size_t maxSeek = 0;
+		long currentSeek = ftell(mFile);
 
-		size_t ret;
+		if (currentSeek < 0 || 0 != fseek(mFile, 0, SEEK_END))
+			throw std::runtime_error("Failed to get the size of the file.");
 
-		fseek(mFile, 0, SEEK_END);
-		maxSeek = nonConstFile->getSeekPosition();
+		long endSeek = ftell(mFile);
+		fseek(mFile, currentSeek, SEEK_SET);
 
-		ret = maxSeek - currentSeek;
+		if (endSeek < currentSeek)
+			return 0;
 
-		nonConstFile->seek(currentSeek);
-		return ret;
+		return static_cast<size_t>(endSeek - currentSeek);
 	}
 
 	bool FileStream::canRead(size_t numBytes)
 	{
-		if (nullptr == mFile)
+		if (nullptr == mFile || 0 != (getFlags() & WRITE_ONLY))
 			return false;
 
-		long int currentSeek = ftell(mFile);
-
-		if (currentSeek >= static_cast<long int>(std::numeric_limits<size_t>::max()))
-			return false;
-
-		size_t maxSeek = 0;
-
-		if (0 == fseek(mFile, 0, SEEK_END))
-		{
-			maxSeek = ftell(mFile);
-			bool ret = (numBytes <= maxSeek - currentSeek);
-
-			seek(currentSeek);
-			return ret;
-		}
-
-		return false;
+		return (numBytes <= bytesAvailable());
 	}
 
 	bool FileStream::canWrite(size_t numBytes, bool autoExpand)
 	{
-		return ( 0 == ( getFlags() & READ_ONLY) );
+		return ( nullptr != mFile && 0 == ( getFlags() & READ_ONLY) );
 	}
 
 
@@ -217,9 +218,21 @@ namespace StdExt::Streams
 
 		if ( nullptr != mFile )
 		{
-			FILE* reopenedFile;
-			freopen(&reopenedFile, char_prefix("w+"), mFile);
-			mFile = reopenedFile;
+			mLastOp = LastOp::None;
+
+			// freopen() closes the original file even when it fails, so the handle
+			// is released before the call to avoid keeping a closed FILE*.
+			FILE* oldFile = std::exchange(mFile, nullptr);
+
+			try
+			{
+				freopen(&mFile, char_prefix("wb+"), oldFile);
+			}
+			catch (...)
+			{
+				setFlags(INVALID);
+				throw;
+			}
 		}
 	}
 
@@ -237,30 +250,43 @@ namespace StdExt::Streams
 
 		if (readonly)
 		{
-			setFlags(READ_ONLY | CAN_SEEK);
 			fopen(&mFile, ntPath.c_str(), char_prefix("rb"));
 		}
 		else
 		{
-			setFlags(CAN_SEEK);
-
+			// "wb+" rather than "ab+" for new files, since append mode would
+			// send every write to the end regardless of seek().
 			if ( exists(path) )
 				fopen(&mFile, ntPath.c_str(), char_prefix("rb+"));
 			else
-				fopen(&mFile, ntPath.c_str(), char_prefix("ab+"));
+				fopen(&mFile, ntPath.c_str(), char_prefix("wb+"));
 		}
 
-		if (mFile == nullptr)
-			perror("fopen");
+		// Flags are set only after a successful open, since fopen() throws on failure.
+		mLastOp = LastOp::None;
+		setFlags(readonly ? (READ_ONLY | CAN_SEEK) : CAN_SEEK);
 
-		return (nullptr != mFile);
+		return true;
 	}
 
 	void FileStream::close()
 	{
-		
-		fclose(mFile);
+		if (nullptr != mFile)
+			fclose(mFile);
+
 		mFile = nullptr;
+		mLastOp = LastOp::None;
+		setFlags(INVALID);
+	}
+
+	void FileStream::prepareFor(LastOp op)
+	{
+		// The C standard requires a positioning call between output followed by
+		// input, or input followed by output, on a stream opened for update.
+		if (LastOp::None != mLastOp && op != mLastOp)
+			fseek(mFile, 0, SEEK_CUR);
+
+		mLastOp = op;
 	}
 
 	bool FileStream::isOpen()
@@ -275,13 +301,15 @@ namespace StdExt::Streams
 
 	FileStream& FileStream::operator=(FileStream &&other)
 	{
-		if (mFile != other.mFile)
+		if (this != &other)
 		{
-			if (mFile)
-				fclose(mFile);
+			close();
 
-			mFile = other.mFile;
-			other.mFile = nullptr;
+			ByteStream::operator=(other);
+			mFile = std::exchange(other.mFile, nullptr);
+			mLastOp = std::exchange(other.mLastOp, LastOp::None);
+
+			other.setFlags(INVALID);
 		}
 
 		return *this;

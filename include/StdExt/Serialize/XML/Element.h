@@ -148,4 +148,9 @@ namespace StdExt::Serialize::XML
 #	pragma warning( pop )
 #endif
 
+// The member templates above call the read() and write() functions declared in
+// XML.h, which itself includes this header.  Including it after the class
+// definition lets either header be included first.
+#include "XML.h"
+
 #endif // !_STD_EXT_SERIALIZE_XML_ELEMENT_H_

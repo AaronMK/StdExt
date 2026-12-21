@@ -26,6 +26,12 @@ namespace StdExt::Streams
 		SocketStream();
 		virtual ~SocketStream();
 
+		/**
+		 * @brief
+		 *  Gets a pointer to unread data.  Since a SocketStream does not seek,
+		 *  seekPos is an offset from the current read position.  Throws
+		 *  std::out_of_range if seekPos is not within the unread data.
+		 */
 		virtual void* dataPtr(size_t seekPos) const override;
 
 		virtual void readRaw(void* destination, size_t byteLength) override;

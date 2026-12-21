@@ -4,6 +4,7 @@
 #include <StdExt/Memory/Casting.h>
 
 #include <cstring>
+#include <stdexcept>
 
 namespace StdExt::Streams
 {
@@ -23,11 +24,11 @@ namespace StdExt::Streams
 
 	void* SocketStream::dataPtr(size_t seekPos) const
 	{
-		if (0 == mWriteMarker - mReadMarker)
-			return nullptr;
+		if (seekPos >= bytesAvailable())
+			throw std::out_of_range("Attempted to access data past what is available on the stream.");
 
 		std::byte* byte_ptr = access_as<std::byte*>(mBuffer.data());
-		return &byte_ptr[mReadMarker];
+		return &byte_ptr[mReadMarker + seekPos];
 	}
 	
 	void SocketStream::readRaw(void* destination, size_t byteLength)
@@ -52,6 +53,9 @@ namespace StdExt::Streams
 
 	void SocketStream::writeRaw(const void* data, size_t byteLength)
 	{
+		if (0 == byteLength)
+			return;
+
 		std::memcpy(expandForWrite(byteLength), data, byteLength);
 	}
 
