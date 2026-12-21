@@ -104,8 +104,39 @@ public:
 	constexpr auto operator<=>(const TestPartialCompDefault& other) const = default;
 };
 
+/**
+ * Has a three-way comparison whose result is not one of the standard ordering types.
+ */
+struct IntThreeWay
+{
+	int value = 0;
+
+	constexpr int operator<=>(const IntThreeWay& other) const
+	{
+		return value - other.value;
+	}
+};
+
 void testCompare()
 {
+	static_assert(  HasThreeWayCompareWith<std::string> );
+	static_assert(  HasThreeWayCompareWith<TestDefaultStrongComp> );
+	static_assert( !HasThreeWayCompareWith<TestNoComp> );
+	static_assert( !HasThreeWayCompareWith<std::string, float> );
+
+	// Legality of <=> is what matters, not whether the result is an ordering type.
+	static_assert(  HasThreeWayCompareWith<IntThreeWay> );
+	static_assert( !OrderingClass<std::compare_three_way_result_t<IntThreeWay>> );
+	static_assert(  EqualityComperable<IntThreeWay> );
+	static_assert(  Comperable<IntThreeWay> );
+
+	// IntThreeWay has no operator==, so these use the result of <=> compared with zero.
+	static_assert(  isEqual(IntThreeWay{1}, IntThreeWay{1}) );
+	static_assert( !isEqual(IntThreeWay{1}, IntThreeWay{2}) );
+	static_assert(  isNotEqual(IntThreeWay{1}, IntThreeWay{2}) );
+	static_assert(  isLessThan(IntThreeWay{1}, IntThreeWay{2}) );
+	static_assert( !isGreaterThan(IntThreeWay{1}, IntThreeWay{2}) );
+
 	static_assert(  OrderingClass<std::weak_ordering> );
 	static_assert(  OrderingClass<std::partial_ordering> );
 	static_assert(  OrderingClass<std::strong_ordering> );

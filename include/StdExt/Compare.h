@@ -222,24 +222,13 @@ namespace StdExt
 
 	/**
 	 * @brief
-	 *  The type has a three-way comparison operator.  It can be of
-	 *  any of the three standard ordering catagories.
-	 */
-	template<typename T>
-	concept ThreeWayComperable = requires(const T& left, const T& right)
-	{
-		{ left <=> right } -> OrderingClass;
-	};
-
-	/**
-	 * @brief
 	 *  The type has a mechanism that can be used by StdExt::equals()
 	 *  to evaluate equality.
 	 */
 	template<typename T>
 	concept EqualityComperable = 
 		HasEquals<T> ||
-		ThreeWayComperable<T>; 
+		HasThreeWayCompareWith<T>;
 
 	/**
 	 * @brief
@@ -248,19 +237,8 @@ namespace StdExt
 	 */
 	template<typename T>
 	concept Comperable = 
-		ThreeWayComperable<T> ||
+		HasThreeWayCompareWith<T> ||
 		(HasLessThan<T> && HasGreaterThan<T>);
-
-	/**
-	 * @brief
-	 *  The type has a three-way comparison operator with with_t.  It can be of
-	 *  any of the three standard ordering categories.
-	 */
-	template<typename T, typename with_t>
-	concept ThreeWayComperableWith = requires(const T& left, const with_t& right)
-	{
-		{ left <=> right } -> OrderingClass;
-	};
 
 	/**
 	 * @brief
@@ -270,26 +248,27 @@ namespace StdExt
 	template<typename T, typename with_t>
 	concept EqualityComperableWith = 
 		HasEqualsWith<T, with_t> ||
-		ThreeWayComperableWith<T, with_t>;
+		HasThreeWayCompareWith<T, with_t>;
 
 	/**
 	 * @brief
 	 *  Less than comparison that uses the three-way comparison if the standard operator
-	 *  does not return bool.
+	 *  does not return bool.  The result of the three-way comparison is compared with
+	 *  zero, so it does not need to be one of the standard ordering types.
 	 */
 	template<typename left_t, typename right_t>
 	static constexpr bool isLessThan(const left_t& left, const right_t& right)
 	{
 		using result_t = LessThan<left_t, right_t>::result_type;
 		static_assert(
-			ThreeWayComperableWith<left_t, right_t> || std::same_as<result_t, bool>,
+			HasThreeWayCompareWith<left_t, right_t> || std::same_as<result_t, bool>,
 			"left_t and right_t must be comperable."
 		);
 
 		if constexpr ( std::same_as<result_t, bool> )
 			return left < right;
 		else
-			return std::is_lt( left <=> right );
+			return ( (left <=> right) < 0 );
 	}
 
 	/**
@@ -302,14 +281,14 @@ namespace StdExt
 	{
 		using result_t = LessThanEqual<left_t, right_t>::result_type;
 		static_assert(
-			ThreeWayComperableWith<left_t, right_t> || std::same_as<result_t, bool>,
+			HasThreeWayCompareWith<left_t, right_t> || std::same_as<result_t, bool>,
 			"left_t and right_t must be comperable."
 		);
 
 		if constexpr ( std::same_as<result_t, bool> )
 			return left <= right;
 		else
-			return std::is_lteq( left <=> right );
+			return ( (left <=> right) <= 0 );
 	}
 
 	/**
@@ -322,14 +301,14 @@ namespace StdExt
 	{
 		using result_t = Equal<left_t, right_t>::result_type;
 		static_assert(
-			ThreeWayComperableWith<left_t, right_t> || std::same_as<result_t, bool>,
+			HasThreeWayCompareWith<left_t, right_t> || std::same_as<result_t, bool>,
 			"left_t and right_t must be comperable."
 		);
 
 		if constexpr ( std::same_as<result_t, bool> )
 			return left == right;
 		else
-			return std::is_eq( left <=> right );
+			return ( (left <=> right) == 0 );
 	}
 
 	/**
@@ -342,14 +321,14 @@ namespace StdExt
 	{
 		using result_t = NotEqual<left_t, right_t>::result_type;
 		static_assert(
-			ThreeWayComperableWith<left_t, right_t> || std::same_as<result_t, bool>,
+			HasThreeWayCompareWith<left_t, right_t> || std::same_as<result_t, bool>,
 			"left_t and right_t must be comperable."
 		);
 
 		if constexpr ( std::same_as<result_t, bool> )
 			return left != right;
 		else
-			return std::is_neq( left <=> right );
+			return ( (left <=> right) != 0 );
 	}
 
 	/**
@@ -362,14 +341,14 @@ namespace StdExt
 	{
 		using result_t = GreaterThanEqual<left_t, right_t>::result_type;
 		static_assert(
-			ThreeWayComperableWith<left_t, right_t> || std::same_as<result_t, bool>,
+			HasThreeWayCompareWith<left_t, right_t> || std::same_as<result_t, bool>,
 			"left_t and right_t must be comperable."
 		);
 
 		if constexpr ( std::same_as<result_t, bool> )
 			return left >= right;
 		else
-			return std::is_gteq( left <=> right );
+			return ( (left <=> right) >= 0 );
 	}
 
 	/**
@@ -382,14 +361,14 @@ namespace StdExt
 	{
 		using result_t = GreaterThan<left_t, right_t>::result_type;
 		static_assert(
-			ThreeWayComperableWith<left_t, right_t> || std::same_as<result_t, bool>,
+			HasThreeWayCompareWith<left_t, right_t> || std::same_as<result_t, bool>,
 			"left_t and right_t must be comperable."
 		);
 
 		if constexpr ( std::same_as<result_t, bool> )
 			return left > right;
 		else
-			return std::is_gt( left <=> right );
+			return ( (left <=> right) > 0 );
 	}
 
 	template<Arithmetic T>

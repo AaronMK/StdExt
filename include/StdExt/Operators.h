@@ -162,6 +162,22 @@ namespace StdExt
 
 	/**
 	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the <=> operator,
+	 *  which is the requirement for ThreeWayCompare<left_t, right_t> to be valid.
+	 *
+	 * @details
+	 *  Only the legality of the expression is tested.  The result can be of any type,
+	 *  not just one of the standard ordering types.  Constrain the result separately
+	 *  (for example with OrderingClass) when an ordering type is needed.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasThreeWayCompareWith = requires (const left_t& left, const right_t& right)
+	{
+		left <=> right;
+	};
+
+	/**
+	 * @brief
 	 *  Passes if a right_t can be applied to a left_t with the = operator,
 	 *  which is the requirement for Assign<left_t, right_t> to be valid.
 	 */
@@ -442,7 +458,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) three_way_compare_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L <=> R; } )
+			if constexpr ( HasThreeWayCompareWith<left_t, right_t> )
 				return left <=> right;
 			else
 				return InvalidType();

@@ -15,6 +15,19 @@ using Uint = Defaultable<uint16_t, default_val>;
 template<float default_val = 0.0f>
 using Float = Defaultable<float, default_val>;
 
+/**
+ * Has a three-way comparison whose result is not one of the standard ordering types.
+ */
+struct IntThreeWay
+{
+	int value = 0;
+
+	constexpr int operator<=>(const IntThreeWay& other) const
+	{
+		return value - other.value;
+	}
+};
+
 struct DefaultableClass
 {
 	Int<1>      field_one;
@@ -453,6 +466,19 @@ void testDefaultable()
 	testForResult<bool>(
 		"Defaultable pointer type subscript operator properly dereferences items.",
 		true, test_array[0] == 1 && test_array[1] == 0 && test_array[2] == 1
+	);
+
+	#pragma endregion
+
+	#pragma region Three-Way Comparison
+
+	// <=> is available whenever it is legal for T, and passes through T's result type
+	// rather than requiring one of the standard ordering types.
+	static_assert(
+		std::same_as<decltype(Defaultable<IntThreeWay>{} <=> IntThreeWay{}), int>
+	);
+	static_assert(
+		std::same_as<decltype(Defaultable<IntThreeWay>{} <=> Defaultable<IntThreeWay>{}), int>
 	);
 
 	#pragma endregion

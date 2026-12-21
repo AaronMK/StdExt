@@ -651,147 +651,147 @@ namespace StdExt
 
 	template<typename left_t, left_t l_def_val, typename right_t, right_t r_def_val>
 	constexpr auto operator<(const Defaultable<left_t, l_def_val>& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires LessThan<left_t, right_t>::is_valid
+		requires HasLessThanWith<left_t, right_t>
 	{
 		return lhs.Value < rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t>
 	constexpr auto operator<(const Defaultable<left_t, l_def_val>& lhs, const right_t& rhs)
-		requires LessThan<left_t, right_t>::is_valid
+		requires HasLessThanWith<left_t, right_t>
 	{
 		return lhs.Value < rhs;
 	}
 
 	template<typename left_t, typename right_t, right_t r_def_val>
 	constexpr auto operator<(const left_t& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires LessThan<left_t, right_t>::is_valid
+		requires HasLessThanWith<left_t, right_t>
 	{
 		return lhs < rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t, right_t r_def_val>
 	constexpr auto operator<=(const Defaultable<left_t, l_def_val>& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires LessThanEqual<left_t, right_t>::is_valid
+		requires HasLessThanEqualWith<left_t, right_t>
 	{
 		return lhs.Value <= rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t>
 	constexpr auto operator<=(const Defaultable<left_t, l_def_val>& lhs, const right_t& rhs)
-		requires LessThanEqual<left_t, right_t>::is_valid
+		requires HasLessThanEqualWith<left_t, right_t>
 	{
 		return lhs.Value <= rhs;
 	}
 
 	template<typename left_t, typename right_t, right_t r_def_val>
 	constexpr auto operator<=(const left_t& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires LessThanEqual<left_t, right_t>::is_valid
+		requires HasLessThanEqualWith<left_t, right_t>
 	{
 		return lhs <= rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t, right_t r_def_val>
 	constexpr auto operator==(const Defaultable<left_t, l_def_val>& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires Equal<left_t, right_t>::is_valid
+		requires HasEqualsWith<left_t, right_t>
 	{
 		return lhs.Value == rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t>
 	constexpr auto operator==(const Defaultable<left_t, l_def_val>& lhs, const right_t& rhs)
-		requires Equal<left_t, right_t>::is_valid
+		requires HasEqualsWith<left_t, right_t>
 	{
 		return lhs.Value == rhs;
 	}
 
 	template<typename left_t, typename right_t, right_t r_def_val>
 	constexpr auto operator==(const left_t& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires Equal<left_t, right_t>::is_valid
+		requires HasEqualsWith<left_t, right_t>
 	{
 		return lhs == rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t, right_t r_def_val>
 	constexpr auto operator!=(const Defaultable<left_t, l_def_val>& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires NotEqual<left_t, right_t>::is_valid
+		requires HasNotEqualWith<left_t, right_t>
 	{
 		return lhs.Value != rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t>
 	constexpr auto operator!=(const Defaultable<left_t, l_def_val>& lhs, const right_t& rhs)
-		requires NotEqual<left_t, right_t>::is_valid
+		requires HasNotEqualWith<left_t, right_t>
 	{
 		return lhs.Value != rhs;
 	}
 
 	template<typename left_t, typename right_t, right_t r_def_val>
 	constexpr auto operator!=(const left_t& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires NotEqual<left_t, right_t>::is_valid
+		requires HasNotEqualWith<left_t, right_t>
 	{
 		return lhs != rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t, right_t r_def_val>
 	constexpr auto operator>=(const Defaultable<left_t, l_def_val>& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires GreaterThanEqual<left_t, right_t>::is_valid
+		requires HasGreaterThanEqualWith<left_t, right_t>
 	{
 		return lhs.Value >= rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t>
 	constexpr auto operator>=(const Defaultable<left_t, l_def_val>& lhs, const right_t& rhs)
-		requires GreaterThanEqual<left_t, right_t>::is_valid
+		requires HasGreaterThanEqualWith<left_t, right_t>
 	{
 		return lhs.Value >= rhs;
 	}
 
 	template<typename left_t, typename right_t, right_t r_def_val>
 	constexpr auto operator>=(const left_t& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires GreaterThanEqual<left_t, right_t>::is_valid
+		requires HasGreaterThanEqualWith<left_t, right_t>
 	{
 		return lhs >= rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t, right_t r_def_val>
 	constexpr auto operator>(const Defaultable<left_t, l_def_val>& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires GreaterThan<left_t, right_t>::is_valid
+		requires HasGreaterThanWith<left_t, right_t>
 	{
 		return lhs.Value > rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t>
 	constexpr auto operator>(const Defaultable<left_t, l_def_val>& lhs, const right_t& rhs)
-		requires GreaterThan<left_t, right_t>::is_valid
+		requires HasGreaterThanWith<left_t, right_t>
 	{
 		return lhs.Value > rhs;
 	}
 
 	template<typename left_t, typename right_t, right_t r_def_val>
 	constexpr auto operator>(const left_t& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires GreaterThan<left_t, right_t>::is_valid
+		requires HasGreaterThanWith<left_t, right_t>
 	{
 		return lhs > rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t, right_t r_def_val>
 	constexpr auto operator<=>(const Defaultable<left_t, l_def_val>& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires ThreeWayCompare<left_t, right_t>::is_valid
+		requires HasThreeWayCompareWith<left_t, right_t>
 	{
 		return lhs.Value <=> rhs.Value;
 	}
 
 	template<typename left_t, left_t l_def_val, typename right_t>
 	constexpr auto operator<=>(const Defaultable<left_t, l_def_val>& lhs, const right_t& rhs)
-		requires ThreeWayCompare<left_t, right_t>::is_valid
+		requires HasThreeWayCompareWith<left_t, right_t>
 	{
 		return lhs.Value <=> rhs;
 	}
 
 	template<typename left_t, typename right_t, right_t r_def_val>
 	constexpr auto operator<=>(const left_t& lhs, const Defaultable<right_t, r_def_val>& rhs)
-		requires ThreeWayCompare<left_t, right_t>::is_valid
+		requires HasThreeWayCompareWith<left_t, right_t>
 	{
 		return lhs <=> rhs.Value;
 	}
