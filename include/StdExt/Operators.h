@@ -26,6 +26,307 @@
 
 namespace StdExt
 {
+	#pragma region Concepts
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the + operator,
+	 *  which is the requirement for Plus<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasPlusWith = requires (const left_t& left, const right_t& right)
+	{
+		left + right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the - operator,
+	 *  which is the requirement for Minus<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasMinusWith = requires (const left_t& left, const right_t& right)
+	{
+		left - right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the * operator,
+	 *  which is the requirement for Multiply<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasMultiplyWith = requires (const left_t& left, const right_t& right)
+	{
+		left * right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the / operator,
+	 *  which is the requirement for Divide<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasDivideWith = requires (const left_t& left, const right_t& right)
+	{
+		left / right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the % operator,
+	 *  which is the requirement for Modulus<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasModulusWith = requires (const left_t& left, const right_t& right)
+	{
+		left % right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the && operator,
+	 *  which is the requirement for And<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAndWith = requires (const left_t& left, const right_t& right)
+	{
+		left && right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the || operator,
+	 *  which is the requirement for Or<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasOrWith = requires (const left_t& left, const right_t& right)
+	{
+		left || right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the & operator,
+	 *  which is the requirement for BitwiseAnd<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasBitwiseAndWith = requires (const left_t& left, const right_t& right)
+	{
+		left & right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the | operator,
+	 *  which is the requirement for BitwiseOr<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasBitwiseOrWith = requires (const left_t& left, const right_t& right)
+	{
+		left | right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the ^ operator,
+	 *  which is the requirement for BitwiseXor<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasBitwiseXorWith = requires (const left_t& left, const right_t& right)
+	{
+		left ^ right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the << operator,
+	 *  which is the requirement for ShiftLeft<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasShiftLeftWith = requires (const left_t& left, const right_t& right)
+	{
+		left << right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a const left_t and a const right_t can be operands of the >> operator,
+	 *  which is the requirement for ShiftRight<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasShiftRightWith = requires (const left_t& left, const right_t& right)
+	{
+		left >> right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the = operator,
+	 *  which is the requirement for Assign<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignWith = requires (left_t& left, const right_t& right)
+	{
+		left = right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the += operator,
+	 *  which is the requirement for AssignPlus<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignPlusWith = requires (left_t& left, const right_t& right)
+	{
+		left += right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the -= operator,
+	 *  which is the requirement for AssignMinus<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignMinusWith = requires (left_t& left, const right_t& right)
+	{
+		left -= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the *= operator,
+	 *  which is the requirement for AssignMultiply<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignMultiplyWith = requires (left_t& left, const right_t& right)
+	{
+		left *= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the /= operator,
+	 *  which is the requirement for AssignDivide<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignDivideWith = requires (left_t& left, const right_t& right)
+	{
+		left /= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the %= operator,
+	 *  which is the requirement for AssignModulus<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignModulusWith = requires (left_t& left, const right_t& right)
+	{
+		left %= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the &= operator,
+	 *  which is the requirement for AssignBitwiseAnd<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignBitwiseAndWith = requires (left_t& left, const right_t& right)
+	{
+		left &= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the |= operator,
+	 *  which is the requirement for AssignBitwiseOr<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignBitwiseOrWith = requires (left_t& left, const right_t& right)
+	{
+		left |= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the ^= operator,
+	 *  which is the requirement for AssignBitwiseXor<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignBitwiseXorWith = requires (left_t& left, const right_t& right)
+	{
+		left ^= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the <<= operator,
+	 *  which is the requirement for AssignShiftLeft<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignShiftLeftWith = requires (left_t& left, const right_t& right)
+	{
+		left <<= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if a right_t can be applied to a left_t with the >>= operator,
+	 *  which is the requirement for AssignShiftRight<left_t, right_t> to be valid.
+	 */
+	template<typename left_t, typename right_t = left_t>
+	concept HasAssignShiftRightWith = requires (left_t& left, const right_t& right)
+	{
+		left >>= right;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if T supports the prefix ++ operator, which is the
+	 *  requirement for PrefixIncrement<T> to be valid.
+	 */
+	template<typename T>
+	concept HasPrefixIncrement = requires (T& v)
+	{
+		++v;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if T supports the postfix ++ operator, which is the
+	 *  requirement for PostfixIncrement<T> to be valid.
+	 */
+	template<typename T>
+	concept HasPostfixIncrement = requires (T& v)
+	{
+		v++;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if T supports the prefix -- operator, which is the
+	 *  requirement for PrefixDecrement<T> to be valid.
+	 */
+	template<typename T>
+	concept HasPrefixDecrement = requires (T& v)
+	{
+		--v;
+	};
+
+	/**
+	 * @brief
+	 *  Passes if T supports the postfix -- operator, which is the
+	 *  requirement for PostfixDecrement<T> to be valid.
+	 */
+	template<typename T>
+	concept HasPostfixDecrement = requires (T& v)
+	{
+		v--;
+	};
+
+	#pragma endregion
+
 	namespace detail
 	{
 		#pragma region Arithmatic
@@ -33,7 +334,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) plus_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L + R; } )
+			if constexpr ( HasPlusWith<left_t, right_t> )
 				return left + right;
 			else
 				return InvalidType();
@@ -42,7 +343,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) minus_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L - R; } )
+			if constexpr ( HasMinusWith<left_t, right_t> )
 				return left - right;
 			else
 				return InvalidType();
@@ -51,7 +352,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) multiply_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L * R; } )
+			if constexpr ( HasMultiplyWith<left_t, right_t> )
 				return left * right;
 			else
 				return InvalidType();
@@ -60,7 +361,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) divide_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L / R; } )
+			if constexpr ( HasDivideWith<left_t, right_t> )
 				return left / right;
 			else
 				return InvalidType();
@@ -69,7 +370,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) modulus_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L % R; } )
+			if constexpr ( HasModulusWith<left_t, right_t> )
 				return left % right;
 			else
 				return InvalidType();
@@ -78,7 +379,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) and_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L && R; } )
+			if constexpr ( HasAndWith<left_t, right_t> )
 				return left && right;
 			else
 				return InvalidType();
@@ -87,7 +388,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) bitwise_and_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L & R; } )
+			if constexpr ( HasBitwiseAndWith<left_t, right_t> )
 				return left & right;
 			else
 				return InvalidType();
@@ -96,7 +397,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) or_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L || R; } )
+			if constexpr ( HasOrWith<left_t, right_t> )
 				return left || right;
 			else
 				return InvalidType();
@@ -105,7 +406,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) bitwise_or_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L | R; } )
+			if constexpr ( HasBitwiseOrWith<left_t, right_t> )
 				return left | right;
 			else
 				return InvalidType();
@@ -114,7 +415,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) bitwise_xor_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L ^ R; } )
+			if constexpr ( HasBitwiseXorWith<left_t, right_t> )
 				return left ^ right;
 			else
 				return InvalidType();
@@ -123,7 +424,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) shift_left_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L << R; } )
+			if constexpr ( HasShiftLeftWith<left_t, right_t> )
 				return left << right;
 			else
 				return InvalidType();
@@ -132,7 +433,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) shift_right_impl(const left_t& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L >> R; } )
+			if constexpr ( HasShiftRightWith<left_t, right_t> )
 				return left >> right;
 			else
 				return InvalidType();
@@ -208,7 +509,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L = R; } )
+			if constexpr ( HasAssignWith<left_t, right_t> )
 				return left = right;
 			else
 				return InvalidType();
@@ -217,7 +518,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_plus_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L += R; } )
+			if constexpr ( HasAssignPlusWith<left_t, right_t> )
 				return left += right;
 			else
 				return InvalidType();
@@ -226,7 +527,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_minus_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L -= R; } )
+			if constexpr ( HasAssignMinusWith<left_t, right_t> )
 				return left -= right;
 			else
 				return InvalidType();
@@ -235,7 +536,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_multiply_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L *= R; } )
+			if constexpr ( HasAssignMultiplyWith<left_t, right_t> )
 				return left *= right;
 			else
 				return InvalidType();
@@ -244,7 +545,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_divide_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L /= R; } )
+			if constexpr ( HasAssignDivideWith<left_t, right_t> )
 				return left /= right;
 			else
 				return InvalidType();
@@ -253,7 +554,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_modulus_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L %= R; } )
+			if constexpr ( HasAssignModulusWith<left_t, right_t> )
 				return left %= right;
 			else
 				return InvalidType();
@@ -262,7 +563,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_bitwise_and_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L &= R; } )
+			if constexpr ( HasAssignBitwiseAndWith<left_t, right_t> )
 				return left &= right;
 			else
 				return InvalidType();
@@ -271,7 +572,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_bitwise_or_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L |= R; } )
+			if constexpr ( HasAssignBitwiseOrWith<left_t, right_t> )
 				return left |= right;
 			else
 				return InvalidType();
@@ -280,7 +581,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_bitwise_xor_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L ^= R; } )
+			if constexpr ( HasAssignBitwiseXorWith<left_t, right_t> )
 				return left ^= right;
 			else
 				return InvalidType();
@@ -289,7 +590,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_shift_left_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L <<= R; } )
+			if constexpr ( HasAssignShiftLeftWith<left_t, right_t> )
 				return left <<= right;
 			else
 				return InvalidType();
@@ -298,7 +599,7 @@ namespace StdExt
 		template<typename left_t, typename right_t>
 		static constexpr decltype(auto) assign_shift_right_impl(left_t&& left, const right_t& right)
 		{
-			if constexpr ( requires (left_t L, right_t R) { L >>= R; } )
+			if constexpr ( HasAssignShiftRightWith<left_t, right_t> )
 				return left >>= right;
 			else
 				return InvalidType();
@@ -311,7 +612,7 @@ namespace StdExt
 		template<typename T>
 		static constexpr decltype(auto) prefix_increment_impl(T&& val)
 		{
-			if constexpr ( requires ( T v_arg ) { ++v_arg; } )
+			if constexpr ( HasPrefixIncrement<T> )
 				return ++val;
 			else
 				return InvalidType();
@@ -320,7 +621,7 @@ namespace StdExt
 		template<typename T>
 		static constexpr decltype(auto) postfix_increment_impl(T&& val)
 		{
-			if constexpr ( requires (T v_arg ) { v_arg++; } )
+			if constexpr ( HasPostfixIncrement<T> )
 				return val++;
 			else
 				return InvalidType();
@@ -329,7 +630,7 @@ namespace StdExt
 		template<typename T>
 		static constexpr decltype(auto) prefix_decrement_impl(T&& val)
 		{
-			if constexpr ( requires (T v_arg ) { --v_arg; } )
+			if constexpr ( HasPrefixDecrement<T> )
 				return --val;
 			else
 				return InvalidType();
@@ -338,7 +639,7 @@ namespace StdExt
 		template<typename T>
 		static constexpr decltype(auto) postfix_decrement_impl(T&& val)
 		{
-			if constexpr ( requires (T v_arg ) { v_arg--; } )
+			if constexpr ( HasPostfixDecrement<T> )
 				return val--;
 			else
 				return InvalidType();

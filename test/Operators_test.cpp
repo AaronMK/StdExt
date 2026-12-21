@@ -19,8 +19,49 @@
 
 using namespace StdExt;
 
+namespace
+{
+	/**
+	 * Only supports + on non-const objects, which the call operator of Plus<>
+	 * cannot use since it takes its operands as const references.
+	 */
+	struct NonConstPlus
+	{
+		NonConstPlus operator+(const NonConstPlus&) { return {}; }
+	};
+}
+
 void testOperators()
 {
+	#pragma region Concepts
+
+	static_assert(  HasPlusWith<const uint64_t&, uint32_t&> );
+	static_assert(  HasPlusWith<std::string> );
+	static_assert( !HasPlusWith<std::string, int> );
+	static_assert(  HasModulusWith<int> );
+	static_assert( !HasModulusWith<float> );
+	static_assert(  HasAndWith<int*, int> );
+	static_assert(  HasShiftLeftWith<uint32_t, uint64_t> );
+	static_assert( !HasBitwiseXorWith<std::string, uint64_t> );
+
+	static_assert(  HasAssignWith<float, int> );
+	static_assert( !HasAssignWith<const std::string, std::string> );
+	static_assert(  HasAssignPlusWith<std::string> );
+	static_assert( !HasAssignPlusWith<const uint64_t&, uint32_t> );
+	static_assert(  HasAssignShiftRightWith<uint64_t, uint32_t> );
+
+	static_assert(  HasPrefixIncrement<uint32_t> );
+	static_assert( !HasPrefixIncrement<const uint32_t&> );
+	static_assert(  HasPostfixDecrement<int*> );
+	static_assert( !HasPostfixDecrement<std::string> );
+
+	// Validity is tested on operands as the call operator uses them, so these
+	// agree for a type whose operator only works on non-const objects.
+	static_assert( !HasPlusWith<NonConstPlus> );
+	static_assert( !Plus<NonConstPlus>::is_valid );
+
+	#pragma endregion
+
 	#pragma region Validity
 
 	static_assert(  Plus<const uint64_t&, uint32_t&>::is_valid );
