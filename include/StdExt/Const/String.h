@@ -4,23 +4,11 @@
 #include "../Concepts.h"
 
 #include <array>
+#include <string>
+#include <string_view>
 
 namespace StdExt::Const
 {
-	template<Character char_t>
-	constexpr size_t strLength(const char_t* str)
-	{
-		return std::basic_string_view<char_t>(str).size();
-	}
-
-	template<Character char_t>
-	constexpr int strCompare(
-		std::basic_string_view<char_t> left,
-		std::basic_string_view<char_t> right)
-	{
-		return left.compare(right);
-	}
-
 	template<Character char_t, size_t N>
 	class String
 	{
@@ -36,7 +24,7 @@ namespace StdExt::Const
 
 		constexpr size_t size() const
 		{
-			return strLength(chars.data());
+			return std::char_traits<char_t>::length(chars.data());
 		}
 
 		constexpr const char_t* data() const

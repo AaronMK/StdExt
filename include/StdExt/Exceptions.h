@@ -4,10 +4,6 @@
 #include "Concepts.h"
 #include "Platform.h"
 
-#ifndef STD_EXT_APPLE
-#	include <source_location>
-#endif
-
 #include <stdexcept>
 #include <string>
 
@@ -89,22 +85,6 @@ namespace StdExt
 		permission_denied();
 		permission_denied(const char* message);
 		permission_denied(const std::string& message);
-	};
-
-	/**
-	 * @brief
-	 *  Format of data or text is not valid.
-	 * 
-	 * @note
-	 * 	Preference would be to use std::format_error, but Apple does not cleanly support
-	 *  this yet.
-	 */
-	class format_error : public std::runtime_error
-	{
-	public:
-		format_error();
-		format_error(const char* message);
-		format_error(const std::string& message);
 	};
 
 	/**

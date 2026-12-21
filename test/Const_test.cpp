@@ -34,7 +34,7 @@ public:
 
 void testConst()
 {
-	static_assert(11 == Const::strLength("Test String"));
+	static_assert(11 == Const::String("Test String").size());
 	constexpr Const::String strTwo = "two";
 
 	static_assert( std::same_as<NameClass<"two">, NameClass<"two">> );
