@@ -46,43 +46,6 @@ namespace StdExt
 		return false;
 	}
 
-	/**
-	 * @deprecated
-	 *  Use std::has_single_bit(x) introduced in C++20.
-	 */
-	template<Integral T>
-	constexpr bool isPowerOf2(T number) noexcept
-	{
-		return (0 != number && (number & (number - 1)) == 0);
-	}
-
-	/**
-	 * @deprecated
-	 *  Use std::bit_ceil(x) introduced in C++20.
-	 */
-	template<Unsigned T>
-	constexpr T nextPowerOf2(T num) noexcept
-	{
-		T v = num - 1;
-		if constexpr ( sizeof(T) >= 1 )
-		{
-			v |= v >> 1;
-			v |= v >> 2;
-			v |= v >> 4;
-		}
-
-		if constexpr ( sizeof(T) >= 2 )
-			v |= v >> 8;
-
-		if constexpr ( sizeof(T) >= 4 )
-			v |= v >> 16;
-
-		if constexpr ( sizeof(T) >= 8 )
-			v |= v >> 32;
-
-		return ++v;
-	}
-
 	template<Arithmetic T>
 	constexpr T nextMultipleOf(T num, T multiple) noexcept
 	{

@@ -7,6 +7,7 @@
 #include <StdExt/Streams/ByteStream.h>
 
 #include <algorithm>
+#include <bit>
 #include <cstdlib>
 #include <cstring>
 #include <new>
@@ -81,7 +82,7 @@ namespace StdExt
 		if (0 == alignment)
 			alignment = mAlignment;
 
-		if (false == isPowerOf2(alignment))
+		if (false == std::has_single_bit(alignment))
 			throw std::invalid_argument("'alignment' must be a power of 2.");
 
 		if (0 == size)

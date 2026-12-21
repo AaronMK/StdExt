@@ -26,27 +26,6 @@
  */
 namespace StdExt::Collections
 {
-	template<typename T, typename ...args_t>
-	static void fill_uninitialized_n(std::span<T> items, args_t ...arguments)
-	{
-		if constexpr (std::is_trivial_v<T> && sizeof...(args_t) == 0)
-			return;
-
-		if (items.size() == 0)
-			return;
-
-		if constexpr (std::is_copy_constructible_v<T>)
-		{
-			::new(&items[0]) T(std::forward<args_t>(arguments)...);
-			std::uninitialized_fill(items.begin() + 1, items.end(), items[0]);
-		}
-		else
-		{
-			for (size_t i = 0; i < items.size(); ++i)
-				::new(&items[0]) T(std::forward<args_t>(arguments)...);
-		}
-	}
-
 	/**
 	 * @brief
 	 *  If T is move constructable, objects from source will be used as move construction
@@ -100,58 +79,6 @@ namespace StdExt::Collections
 			throw std::out_of_range("Attempt to move outside buffer range.");
 
 		move_n(source.data(), destination.data(), source.size());
-	}
-
-	template<CopyConstructible T>
-	static void copy_n(const T* source, T* destination, size_t amt)
-	{
-		if ( 0 == amt )
-			return;
-
-		if ( memory_overlaps(source, amt, destination, amt) )
-			throw invalid_operation("Cannot copy between overlapping regions of memory.");
-
-		if constexpr ( MemCopyable<T> )
-		{
-			memcpy(destination, source, amt * sizeof(T));
-		}
-		else
-		{
-			for (size_t i = 0; i < amt; ++i)
-				new(&destination[i]) T(source[i]);
-		}
-	}
-
-	template<CopyConstructible T>
-	static void copy_n(std::span<T> source, std::span<T> destination)
-	{
-		if ( source.size() > destination.size() )
-			throw std::out_of_range("Attempt to copy outside buffer range.");
-
-		// Qualified to prevent argument-dependent lookup from selecting std::copy_n.
-		Collections::copy_n(source.data(), destination.data(), source.size() );
-	}
-
-	template<typename T>
-	static void destroy_n(std::span<T> items)
-	{
-		if constexpr ( !std::is_trivially_destructible_v<T> )
-		{
-			for (size_t i = 0; i < items.size(); ++i)
-				std::destroy_at<T>(&items[i]);
-		}
-	}
-
-	template<typename T>
-	static void destroy_n(T* items, size_t amt)
-	{
-		destroy_n<T>(std::span<T>(items, amt));
-	}
-
-	template<typename T>
-	static void destroy_n(std::span<T> items, size_t start_at, size_t amt)
-	{
-		destroy_n<T>(items.subspan(start_at, amt));
 	}
 
 	/**
@@ -213,7 +140,7 @@ namespace StdExt::Collections
 		T* start = &items[index];
 		T* remainders = &items[index + remove_count];
 
-		destroy_n(start, remove_count);
+		std::destroy_n(start, remove_count);
 
 		for (size_t i = 0; i < remain_count; ++i)
 			move_to(&remainders[i], &start[i]);
@@ -222,7 +149,7 @@ namespace StdExt::Collections
 	template<typename T>
 	static void remove_n(std::span<T> itemBuffer, size_t index, size_t remove_count, size_t remain_count)
 	{
-		destroy_n<T>(itemBuffer, index, remove_count);
+		std::ranges::destroy(itemBuffer.subspan(index, remove_count));
 
 		std::span<T> itemsToMove = itemBuffer.subspan(index + remove_count, remain_count);
 		std::span<T> moveTarget = itemBuffer.subspan(index, remain_count);
@@ -283,7 +210,7 @@ namespace StdExt::Collections
 		 */
 		void free()
 		{
-			destroy_n(mActiveSpan);
+			std::ranges::destroy(mActiveSpan);
 
 			if ( !isLocal() )
 			{

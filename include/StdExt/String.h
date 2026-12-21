@@ -11,6 +11,7 @@
 
 #include <string>
 #include <array>
+#include <memory>
 #include <span>
 
 namespace StdExt
@@ -83,12 +84,12 @@ namespace StdExt
 			for (size_t i = 0; i < count; ++i)
 			{
 				auto source = strings[i].mView;
-				Collections::copy_n(source.data(), &start[index], source.size());
+				std::uninitialized_copy_n(source.data(), source.size(), &start[index]);
 				index += strings[i].size();
 
 				if (i != count - 1 && glue.size() > 0)
 				{
-					Collections::copy_n(glue.data(), &start[index], glue.size());
+					std::uninitialized_copy_n(glue.data(), glue.size(), &start[index]);
 					index += glue.size();
 				}
 			}
@@ -176,7 +177,7 @@ namespace StdExt
 
 			if (other.size() <= SmallSize)
 			{
-				Collections::copy_n(other.data(), mSmallMemory.data(), other.size());
+				std::uninitialized_copy_n(other.data(), other.size(), mSmallMemory.data());
 				mView = view_t(mSmallMemory.data(), other.size() - 1);
 				mSmallMemory[other.size()] = 0;
 			}
@@ -260,8 +261,8 @@ namespace StdExt
 				outMemory[combinedSize] = 0;
 			}
 
-			Collections::copy_n(data(), outMemory, size());
-			Collections::copy_n(other.data(), outMemory + size(), other.size());
+			std::uninitialized_copy_n(data(), size(), outMemory);
+			std::uninitialized_copy_n(other.data(), other.size(), outMemory + size());
 
 			ret.mView = view_t(outMemory, combinedSize);
 
@@ -297,7 +298,7 @@ namespace StdExt
 
 			if (combinedSize <= SmallSize)
 			{
-				Collections::copy_n(other.data(), &mSmallMemory[size()], other.size());
+				std::uninitialized_copy_n(other.data(), other.size(), &mSmallMemory[size()]);
 				mView = view_t(&mSmallMemory[0], combinedSize);
 				mSmallMemory[combinedSize] = 0;
 			}
@@ -306,8 +307,8 @@ namespace StdExt
 				shared_array_t memory(combinedSize + 1);
 				memory[combinedSize] = 0;
 
-				Collections::copy_n(data(), memory.data(), size());
-				Collections::copy_n(other.data(), memory.data() + size(), other.size());
+				std::uninitialized_copy_n(data(), size(), memory.data());
+				std::uninitialized_copy_n(other.data(), other.size(), memory.data() + size());
 
 				mHeapReference = memory;
 				mView = view_t(mHeapReference.data(), combinedSize);
@@ -551,7 +552,7 @@ namespace StdExt
 			if (other.isLocal())
 			{
 				mHeapReference.makeNull();
-				Collections::copy_n(other.mSmallMemory.data(), mSmallMemory.data(), mSmallMemory.size());
+				std::uninitialized_copy_n(other.mSmallMemory.data(), mSmallMemory.size(), mSmallMemory.data());
 				mView = view_t(&mSmallMemory[0], other.mView.size());
 			}
 			else
@@ -569,7 +570,7 @@ namespace StdExt
 		{
 			if (other.isLocal())
 			{
-				Collections::copy_n(other.mSmallMemory.data(), mSmallMemory.data(), mSmallMemory.size());
+				std::uninitialized_copy_n(other.mSmallMemory.data(), mSmallMemory.size(), mSmallMemory.data());
 				mView = view_t(mSmallMemory.data(), other.size());
 
 				mHeapReference.makeNull();
@@ -587,7 +588,7 @@ namespace StdExt
 			if (view.size() <= SmallSize)
 			{
 				mHeapReference.makeNull();
-				Collections::copy_n(view.data(), mSmallMemory.data(), view.size());
+				std::uninitialized_copy_n(view.data(), view.size(), mSmallMemory.data());
 				mSmallMemory[view.size()] = 0;
 
 				mView = view_t(mSmallMemory.data(), view.size());
@@ -595,7 +596,7 @@ namespace StdExt
 			else
 			{
 				mHeapReference = shared_array_t(view.size() + 1);
-				Collections::copy_n(view.data(), mHeapReference.data(), view.size());
+				std::uninitialized_copy_n(view.data(), view.size(), mHeapReference.data());
 				mHeapReference[view.size()] = 0;
 
 				mView = view_t(mHeapReference.data(), view.size());
@@ -750,8 +751,8 @@ StdExt::StringBase<char_t> operator+(typename StdExt::StringBase<char_t>::view_t
 
 	auto writeCombined = [&](char_t* out)
 	{
-		StdExt::Collections::copy_n(left.data(), out, left.size());
-		StdExt::Collections::copy_n(right.data(), &out[left.size()], right.size());
+		std::uninitialized_copy_n(left.data(), left.size(), out);
+		std::uninitialized_copy_n(right.data(), right.size(), &out[left.size()]);
 		out[combined_size] = 0;
 	};
 

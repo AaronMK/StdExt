@@ -10,12 +10,42 @@
 #include <cassert>
 #include <atomic>
 #include <cstddef>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 namespace StdExt::Collections
 {
+#if defined(STD_EXT_DEBUG)
+	namespace Detail
+	{
+		/**
+		 * @internal
+		 * @brief
+		 *  Selects a debugger-friendly view type for the elements of a SharedArray<T>:
+		 *  std::span<T> in general, and std::basic_string_view<T> for character types.
+		 *
+		 * @details
+		 *  A partial specialization is used instead of std::conditional_t because naming
+		 *  std::basic_string_view<T> instantiates its default std::char_traits<T> argument,
+		 *  which is deprecated for non-character types.
+		 */
+		template<typename T>
+		struct SharedArrayView
+		{
+			using type = std::span<T>;
+		};
+
+		template<Character T>
+		struct SharedArrayView<T>
+		{
+			using type = std::basic_string_view<T>;
+		};
+	}
+#endif
+
 	template<typename T>
 	class SharedArray final
 	{
@@ -23,13 +53,9 @@ namespace StdExt::Collections
 		/**
 		 * @internal
 		 * @brief
-		 *  Debugger-friendly view of the elements.  Naming
-		 *  std::basic_string_view<T> for a non-character T does not instantiate it,
-		 *  so std::conditional_t is safe here.
+		 *  Debugger-friendly view of the elements.
 		 */
-		using block_view_t = std::conditional_t<
-			Character<T>, std::basic_string_view<T>, std::span<T>
-		>;
+		using block_view_t = typename Detail::SharedArrayView<T>::type;
 	#endif
 
 	private:
@@ -58,7 +84,7 @@ namespace StdExt::Collections
 		{
 			if (nullptr != mControlBlock && 0 == --mControlBlock->refCount)
 			{
-				destroy_n(span());
+				std::ranges::destroy(span());
 				free_aligned(mControlBlock);
 			}
 
@@ -90,10 +116,25 @@ namespace StdExt::Collections
 					);
 				#endif
 
-				fill_uninitialized_n(
-					span(),
-					std::forward<args_t>(arguments)...
-				);
+				T* elements = data();
+
+				if constexpr ( sizeof...(args_t) == 0 )
+				{
+					// Trivially default constructible elements are left uninitialized.
+					if constexpr ( std::is_trivially_default_constructible_v<T> )
+						std::uninitialized_default_construct_n(elements, count);
+					else
+						std::uninitialized_value_construct_n(elements, count);
+				}
+				else if constexpr ( CopyConstructible<T> )
+				{
+					std::uninitialized_fill_n(elements, count, T(std::forward<args_t>(arguments)...));
+				}
+				else
+				{
+					for (size_t i = 0; i < count; ++i)
+						std::construct_at(elements + i, arguments...);
+				}
 			}
 		}
 
@@ -104,7 +145,7 @@ namespace StdExt::Collections
 
 		SharedArray(SharedArray&& other)
 		{
-			mControlBlock = move_ptr(other.mControlBlock);
+			mControlBlock = std::exchange(other.mControlBlock, nullptr);
 		}
 
 		~SharedArray()
@@ -128,7 +169,7 @@ namespace StdExt::Collections
 			if (this != &other)
 			{
 				decrementBlock();
-				mControlBlock = move_ptr(other.mControlBlock);
+				mControlBlock = std::exchange(other.mControlBlock, nullptr);
 			}
 
 			return *this;

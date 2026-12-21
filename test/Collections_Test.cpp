@@ -101,68 +101,10 @@ void testCollections()
 			}
 		);
 
-		testForException<invalid_operation>(
-			"StdExt::Collections::copy_n() memory overlaps throws exception",
-			[&test_objects]()
-			{
-				copy_n(&test_objects[5], &test_objects[3], 5);
-			}
-		);
-
-		testForException<std::out_of_range>(
-			"StdExt::Collections::copy_n() span range out of bounds throws exception",
-			[&test_objects]()
-			{
-				copy_n<TestBase>(
-					std::span<TestBase>(&test_objects[5], 3),
-					std::span<TestBase>(&test_objects[0], 2)
-				);
-			}
-		);
-
-		testByCheck(
-			"StdExt::Collections::copy_n()",
-			[&test_objects]()
-			{
-				copy_n(&test_objects[5], &test_objects[0], 5);
-			},
-			[&test_objects]() -> bool
-			{
-				return 
-					test_objects[0].id() == 1 &&
-					test_objects[1].id() == 2 &&
-					test_objects[2].id() == 3 &&
-					test_objects[3].id() == 4 &&
-					test_objects[4].id() == 5 &&
-					test_objects[5].id() == 1 &&
-					test_objects[6].id() == 2 &&
-					test_objects[7].id() == 3 &&
-					test_objects[8].id() == 4 &&
-					test_objects[9].id() == 5;
-			}
-		);
-
-		testByCheck(
-			"StdExt::Collections::destroy_n()",
-			[&test_objects]()
-			{
-				destroy_n(&test_objects[8], 2);
-			},
-			[&test_objects]() -> bool
-			{
-				return 
-					 test_objects[0].id() == 1 &&
-					 test_objects[1].id() == 2 &&
-					 test_objects[2].id() == 3 &&
-					 test_objects[3].id() == 4 &&
-					 test_objects[4].id() == 5 &&
-					 test_objects[5].id() == 1 &&
-					 test_objects[6].id() == 2 &&
-					 test_objects[7].id() == 3 &&
-					!test_objects[8] &&
-					!test_objects[9];
-			}
-		);
+		// Sets up the state used by the insert_n() and remove_n() tests below:
+		// copies of ids 1-5 at [0, 5), ids 1-3 at [5, 8), and [8, 10) destroyed.
+		std::uninitialized_copy_n(&test_objects[5], 5, &test_objects[0]);
+		std::destroy_n(&test_objects[8], 2);
 
 		testByCheck(
 			"StdExt::Collections::insert_n()",

@@ -161,18 +161,18 @@ namespace StdExt::Collections
 		template<size_t other_local, bool other_auto_shrink, size_t other_block>
 		void copyFrom(const Vector<T, other_local, other_auto_shrink, other_block>& other)
 		{
-			destroy_n<T>(activeSpan());
+			std::ranges::destroy(activeSpan());
 			mSize = 0;
 
 			reallocate(other.mSize, true, false);
-			copy_n(other.activeSpan(), mAllocatedSpan);
+			std::uninitialized_copy_n(other.mAllocatedSpan.data(), other.mSize, mAllocatedSpan.data());
 			mSize = other.mSize;
 		}
 
 		template<size_t other_local, bool other_auto_shrink, size_t other_block>
 		void moveFrom(Vector<T, other_local, other_auto_shrink, other_block>&& other)
 		{
-			destroy_n<T>(activeSpan());
+			std::ranges::destroy(activeSpan());
 			mSize = 0;
 
 			if (other.mSize > local_size && false == other.elementsLocal())
@@ -247,7 +247,7 @@ namespace StdExt::Collections
 
 		virtual ~Vector()
 		{
-			destroy_n<T>(activeSpan());
+			std::ranges::destroy(activeSpan());
 
 			if ( !elementsLocal() )
 				free_n(mAllocatedSpan.data());
@@ -298,7 +298,7 @@ namespace StdExt::Collections
 		{
 			if (size < mSize)
 			{
-				destroy_n(activeSpan().subspan(size));
+				std::ranges::destroy(activeSpan().subspan(size));
 
 				mSize = size;
 				reallocate(mSize, auto_shrink, true);

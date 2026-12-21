@@ -132,19 +132,6 @@ namespace StdExt
 
 	/**
 	 * @brief
-	 *  Returns the original value of ptr after setting the ptr reference passed to nullptr.
-	 */
-	template<typename T>
-	T* move_ptr(T*& ptr)
-	{
-		T* ret = ptr;
-		ptr = nullptr;
-
-		return ret;
-	}
-
-	/**
-	 * @brief
 	 *  Calls std::destroy_at on _location_ but checks for a nullptr before doing so.
 	 *  The passed pointer will be nullified.
 	 */
@@ -189,14 +176,6 @@ namespace StdExt
 			new(destination) T(*source);
 
 		std::destroy_at<T>(source);
-	}
-
-	template<typename ptr_t, typename contents_t, typename ...args>
-	std::shared_ptr<ptr_t> make_dynamic_shared(args&&... params)
-	{
-		return std::dynamic_pointer_cast<ptr_t>(
-			std::make_shared<contents_t>(std::forward<args>(params)...)
-			);
 	}
 }
 
