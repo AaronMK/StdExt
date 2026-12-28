@@ -334,15 +334,44 @@ namespace StdExt
 	
 	namespace Detail
 	{
+		/**
+		 * @internal
+		 * @brief
+		 *  The functor returned by the pointer based bind() overloads.  It stores a function
+		 *  pointer chosen at runtime and, for a non-static member function, the target object
+		 *  on which it is called.
+		 *
+		 * @details
+		 *  All of its state is in public members of structural types, so a constant instance
+		 *  can be used as a non-type template argument, which the results of std::bind_front()
+		 *  and capturing lambdas cannot.  Instances compare by their function pointer and target.
+		 *
+		 *  It has no conversion to CallablePtr, because the function is not known at compile
+		 *  time.  A CallablePtr can instead be constructed from a pointer to an instance, in
+		 *  which case the instance must outlive the CallablePtr.
+		 *
+		 * @tparam ptr_t
+		 *  The type of the bound function pointer.
+		 */
 		template<FunctionPointer ptr_t>
 		class BoundFunctionPointer
 		{
 		public:
 			using traits_type   = FunctionTraits<ptr_t>;
+
+			/**
+			 * @brief
+			 *  The type of the object on which a member function is called, or <i>void*</i>
+			 *  (unused) for a static or free function.
+			 */
 			using target_type   = std::conditional_t<traits_type::is_member, typename traits_type::target_type, void*>;
 			using function_type = traits_type::raw_ptr_type;
 			using return_type   = traits_type::return_type;
 
+			/**
+			 * @brief
+			 *  Storage for a bound non-static member function and its target object.
+			 */
 			struct MemberParams
 			{
 				function_type mFunction{nullptr};
@@ -350,30 +379,69 @@ namespace StdExt
 			};
 
 			using PtrParam = std::conditional_t<traits_type::is_member, MemberParams, function_type>;
+
+			/**
+			 * @brief
+			 *  The bound function pointer, along with the target object if it is a member function.
+			 *  It is public so that the type is structural.
+			 */
 			PtrParam mPtrParam;
 
+			/**
+			 * @brief
+			 *  Creates an unbound instance, holding null pointers, that must not be called.
+			 */
 			consteval BoundFunctionPointer() = default;
 
+			/**
+			 * @brief
+			 *  Copies the bound function and target.  Unlike moving, copying can be done in
+			 *  constexpr contexts.
+			 */
 			constexpr BoundFunctionPointer(const BoundFunctionPointer&) = default;
+
+			/**
+			 * @brief
+			 *  Takes the bound function and target of <i>other</i>, leaving <i>other</i> unbound,
+			 *  holding null pointers.
+			 */
 			BoundFunctionPointer(BoundFunctionPointer&& other) noexcept
 			{
 				mPtrParam       = other.mPtrParam;
 				other.mPtrParam = PtrParam{};
 			}
 
+			/**
+			 * @brief
+			 *  Binds the static or free function <i>func_ptr</i>.
+			 */
 			constexpr BoundFunctionPointer(function_type func_ptr)
 				requires (!traits_type::is_member)
 				: mPtrParam(func_ptr)
 			{
 			}
 
+			/**
+			 * @brief
+			 *  Binds the non-static member function <i>func_ptr</i>, to be called on <i>target</i>.
+			 */
 			constexpr BoundFunctionPointer(function_type func_ptr, target_type target)
 				requires (traits_type::is_member)
 				: mPtrParam{.mFunction = func_ptr, .mTarget = target}
 			{
 			}
 
+			/**
+			 * @brief
+			 *  Copies the bound function and target of <i>other</i>.
+			 */
 			BoundFunctionPointer& operator=(const BoundFunctionPointer&) = default;
+
+			/**
+			 * @brief
+			 *  Takes the bound function and target of <i>other</i>, leaving <i>other</i> unbound,
+			 *  holding null pointers.
+			 */
 			BoundFunctionPointer& operator=(BoundFunctionPointer&& other) noexcept
 			{
 				mPtrParam       = other.mPtrParam;
@@ -382,9 +450,22 @@ namespace StdExt
 				return *this;
 			}
 
+			/**
+			 * @brief
+			 *  Instances are equal if they have the same bound function and target.
+			 */
 			constexpr bool operator==(const BoundFunctionPointer&) const  = default;
+
+			/**
+			 * @brief
+			 *  Orders instances by their bound function, then by their target.
+			 */
 			constexpr auto operator<=>(const BoundFunctionPointer&) const = default;
 
+			/**
+			 * @brief
+			 *  Calls the bound static or free function with <i>args</i>.
+			 */
 			template<typename... args_t>
 			constexpr return_type operator()(args_t&&... args) const noexcept(traits_type::is_noexcept)
 				requires (!traits_type::is_member)
@@ -393,6 +474,10 @@ namespace StdExt
 				return std::invoke(mPtrParam, std::forward<args_t>(args)...);
 			}
 
+			/**
+			 * @brief
+			 *  Calls the bound non-static member function on the bound target with <i>args</i>.
+			 */
 			template<typename... args_t>
 			constexpr return_type operator()(args_t&&... args) const noexcept(traits_type::is_noexcept)
 				requires (traits_type::is_member)
@@ -408,9 +493,25 @@ namespace StdExt
 		template<StaticFunctionPointer ptr_t>
 		BoundFunctionPointer(ptr_t ptr) -> BoundFunctionPointer<ptr_t>;
 
+		/**
+		 * @internal
+		 * @brief
+		 *  The functor returned by the template based bind() overloads.  The function is part of
+		 *  the type, so an instance holds at most the target object of a member function, and
+		 *  converts to a CallablePtr of any compatible signature that calls the function directly.
+		 *
+		 * @tparam ptr_t
+		 *  The bound static, free, or non-static member function.
+		 */
 		template<FunctionPointer auto ptr_t>
 		class BoundFunction;
 
+		/**
+		 * @internal
+		 * @brief
+		 *  BoundFunction for a non-static member function, holding the target object on
+		 *  which <i>mem_func</i> is called.
+		 */
 		template<MemberFunctionPointer auto mem_func>
 		struct BoundFunction<mem_func>
 		{
@@ -448,6 +549,11 @@ namespace StdExt
 			}
 		};
 
+		/**
+		 * @internal
+		 * @brief
+		 *  BoundFunction for a static or free function.  It holds no state.
+		 */
 		template<StaticFunctionPointer auto static_func>
 		struct BoundFunction<static_func>
 		{
@@ -483,6 +589,18 @@ namespace StdExt
 	 *  Creates an object that is callable with any arguments that <i>func</i> can be called with,
 	 *  can be used in constexpr contexts, and is implicitly convertible to a CallablePtr with any signature that has
 	 *  compatible argument(s) and return types.
+	 *
+	 * @details
+	 *  The function is a template argument, so the result holds no state and converts to a
+	 *  CallablePtr that calls <i>func</i> directly.  Use the pointer based bind() when the
+	 *  function is only known at runtime.
+	 *
+	 * @code
+	 *  CallablePtr<int(int)> call_ptr = bind<&freeFunc>();
+	 * @endcode
+	 *
+	 * @tparam func
+	 *  The static or free function to bind.
 	 */
 	template<StaticFunctionPointer auto func>
 	constexpr auto bind()
@@ -495,9 +613,22 @@ namespace StdExt
 	 *  Creates an object that is callable with any arguments that <i>func</i> can be called with,
 	 *  can be used in constexpr contexts, and is implicitly convertible to a CallablePtr with any signature that has
 	 *  compatible argument(s) and return types.
-	 * 
+	 *
+	 * @details
+	 *  The function is a template argument, so the result holds only <i>target</i>, and converts
+	 *  to a CallablePtr that calls <i>func</i> on <i>target</i> directly.  Use the pointer based
+	 *  bind() when the function is only known at runtime.  The object is not owned, so it must
+	 *  outlive the result and any CallablePtr converted from it.
+	 *
+	 * @code
+	 *  CallablePtr<int(int)> call_ptr = bind<&MyClass::memberFunc>(&my_object);
+	 * @endcode
+	 *
+	 * @tparam func
+	 *  The non-static member function to bind.
+	 *
 	 * @param target
-	 *  The object that will be bound the created functor and on which the func will be called.
+	 *  The object that will be bound to the created functor and on which <i>func</i> will be called.
 	 */
 	template<MemberFunctionPointer auto func>
 	constexpr auto bind(typename Function<func>::target_type target)
@@ -509,6 +640,26 @@ namespace StdExt
 	 * @brief
 	 *  Creates an object that is callable with any arguments that <i>ptr</i> can be called with,
 	 *  and can be used in constexpr contexts.
+	 *
+	 * @details
+	 *  Unlike the template based bind(), the function can be chosen at runtime.  Unlike the
+	 *  results of std::bind_front() and lambdas, the result can be compared with other results
+	 *  of this overload, and a constant result can be used as a non-type template argument.
+	 *
+	 *  The result is not convertible to a CallablePtr, since the function is not known at
+	 *  compile time.  A CallablePtr can be constructed from a pointer to the result, which
+	 *  must then outlive the CallablePtr.
+	 *
+	 *  Moving the result leaves the source unbound, holding a null pointer.  Copying keeps the
+	 *  source bound, and is what to use in constexpr contexts.
+	 *
+	 * @code
+	 *  auto bound = bind(use_fast_path ? &fastFunc : &slowFunc);
+	 *  CallablePtr<int(int)> call_ptr(&bound);
+	 * @endcode
+	 *
+	 * @param ptr
+	 *  The static or free function to bind.
 	 */
 	template<StaticFunctionPointer func_ptr_t>
 	constexpr auto bind(func_ptr_t ptr)
@@ -516,6 +667,37 @@ namespace StdExt
 		return Detail::BoundFunctionPointer(ptr);
 	}
 
+	/**
+	 * @brief
+	 *  Creates an object that calls the non-static member function <i>ptr</i> on <i>target</i>
+	 *  with any arguments that <i>ptr</i> can be called with, and can be used in constexpr contexts.
+	 *
+	 * @details
+	 *  Unlike the template based bind(), the function can be chosen at runtime.  Unlike the
+	 *  results of std::bind_front() and lambdas, the result can be compared with other results
+	 *  of this overload, and a constant result can be used as a non-type template argument.
+	 *  Calls through a pointer to a virtual function dispatch to the override of
+	 *  <i>target</i>'s dynamic type.
+	 *
+	 *  The result is not convertible to a CallablePtr, since the function is not known at
+	 *  compile time.  A CallablePtr can be constructed from a pointer to the result, which
+	 *  must then outlive the CallablePtr.  <i>target</i> is not owned, so it must outlive
+	 *  the result.
+	 *
+	 *  Moving the result leaves the source unbound, holding null pointers.  Copying keeps the
+	 *  source bound, and is what to use in constexpr contexts.
+	 *
+	 * @code
+	 *  auto bound = bind(&MyClass::memberFunc, &my_object);
+	 *  CallablePtr<int(int)> call_ptr(&bound);
+	 * @endcode
+	 *
+	 * @param ptr
+	 *  The non-static member function to bind.
+	 *
+	 * @param target
+	 *  The object that will be bound to the created functor and on which <i>ptr</i> will be called.
+	 */
 	template<MemberFunctionPointer func_ptr_t>
 	constexpr auto bind(func_ptr_t ptr, typename FunctionTraits<func_ptr_t>::target_type target)
 	{
