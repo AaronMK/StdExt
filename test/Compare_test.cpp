@@ -117,6 +117,24 @@ struct IntThreeWay
 	}
 };
 
+/**
+ * Has an equality operator that can only be used on non-const values.
+ */
+struct NonConstEquality
+{
+	int value = 0;
+
+	constexpr bool operator==(NonConstEquality& other)
+	{
+		return value == other.value;
+	}
+
+	constexpr std::strong_ordering operator<=>(const NonConstEquality& other) const
+	{
+		return value <=> other.value;
+	}
+};
+
 void testCompare()
 {
 	static_assert(  HasThreeWayCompareWith<std::string> );
@@ -130,12 +148,17 @@ void testCompare()
 	static_assert(  EqualityComperable<IntThreeWay> );
 	static_assert(  Comperable<IntThreeWay> );
 
-	// IntThreeWay has no operator==, so these use the result of <=> compared with zero.
+	// IntThreeWay has no operator==, so isEqual and isNotEqual compare the result of
+	// <=> with zero.  The language does the same for the ordering operators.
 	static_assert(  isEqual(IntThreeWay{1}, IntThreeWay{1}) );
 	static_assert( !isEqual(IntThreeWay{1}, IntThreeWay{2}) );
 	static_assert(  isNotEqual(IntThreeWay{1}, IntThreeWay{2}) );
-	static_assert(  isLessThan(IntThreeWay{1}, IntThreeWay{2}) );
-	static_assert( !isGreaterThan(IntThreeWay{1}, IntThreeWay{2}) );
+	static_assert(  (IntThreeWay{1} < IntThreeWay{2}) );
+	static_assert( !(IntThreeWay{1} > IntThreeWay{2}) );
+
+	// The operator== here cannot be used on const values, so <=> is used instead.
+	static_assert(  isEqual(NonConstEquality{1}, NonConstEquality{1}) );
+	static_assert(  isNotEqual(NonConstEquality{1}, NonConstEquality{2}) );
 
 	static_assert(  OrderingClass<std::weak_ordering> );
 	static_assert(  OrderingClass<std::partial_ordering> );
