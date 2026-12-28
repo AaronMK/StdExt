@@ -13,66 +13,24 @@
 #include "Operators.h"
 
 #include <compare>
+#include <utility>
 
 namespace StdExt
 {
 	namespace Detail
 	{
-		template<typename... comp_types>
-		struct OrderingResultImpl;
-
-		template<typename left_t, typename right_t>
-		struct OrderingResultImpl<left_t, right_t>
-		{
-			using result_t = std::compare_three_way_result_t<left_t, right_t>;
-		};
-
-		template<typename left_1_t, typename right_1_t, typename left_2_t, typename right_2_t>
-		struct OrderingResultImpl<left_1_t, right_1_t, left_2_t, right_2_t>
-		{
-			using result_t = std::common_comparison_category_t<
-				typename OrderingResultImpl<left_1_t, right_1_t>::result_t,
-				typename OrderingResultImpl<left_2_t, right_2_t>::result_t
-			>;
-		};
-
-		template<typename left_t, typename right_t, typename... remaining_t>
-			requires (sizeof...(remaining_t) % 2 ==  0)
-		struct OrderingResultImpl<left_t, right_t, remaining_t...>
-		{
-			using result_t = std::common_comparison_category_t<
-				typename OrderingResultImpl<left_t, right_t>::result_t,
-				typename OrderingResultImpl<remaining_t...>::result_t
-			>;
-		};
-
-		template<typename... comp_types>
-		struct UniformOrderingResultImpl;
-
-		template<typename T>
-		struct UniformOrderingResultImpl<T>
-		{
-			using result_t = std::compare_three_way_result_t<T>;
-		};
-
-		template<typename first_t, typename second_t>
-		struct UniformOrderingResultImpl<first_t, second_t>
-		{
-			using result_t = std::common_comparison_category_t<
-				typename std::compare_three_way_result_t<first_t>,
-				typename std::compare_three_way_result_t<second_t>
-			>;
-		};
-
-		template<typename first_t, typename second_t, typename... remaining_t>
-		struct UniformOrderingResultImpl<first_t, second_t, remaining_t...>
-		{
-			using result_t = std::common_comparison_category_t<
-				typename UniformOrderingResultImpl<first_t, second_t>::result_t,
-				typename UniformOrderingResultImpl<remaining_t...>::result_t
-			>;
-		};
-	}	
+		/**
+		 * @internal
+		 * @brief
+		 *  Never called.  Its return type is the common comparison category of
+		 *  T[2 * I] <=> T[2 * I + 1] for each I, and it is used only within decltype
+		 *  by OrderingResult.
+		 */
+		template<typename... T, size_t... I>
+		auto orderingResult(std::index_sequence<I...>) -> std::common_comparison_category_t<
+			std::compare_three_way_result_t<nth_type_t<2 * I, T...>, nth_type_t<2 * I + 1, T...>>...
+		>;
+	}
 
 	/**
 	 * @brief
@@ -105,18 +63,31 @@ namespace StdExt
 	 *	// same as
 	 *	//
 	 *	// UniformOrderingResult<int, float, std::string>
+	 * @endcode
+	 *
+	 *  If the three-way comparison of any T is not one of the standard ordering types,
+	 *  the result is void, matching std::common_comparison_category_t.
 	 */
 	template<typename... T>
-	using UniformOrderingResult = Detail::UniformOrderingResultImpl<T...>::result_t;
+	using UniformOrderingResult = std::common_comparison_category_t<
+		std::compare_three_way_result_t<T>...
+	>;
 
 	/**
 	 * @brief
 	 *  Gets the comparison catagory result type for if each pair of T types
 	 *  (T[0] <=> T[1], T[2] <=> T[3], ...) are compared for a common comparison
 	 *  catagory.
+	 *
+	 * @details
+	 *  If the three-way comparison of any pair is not one of the standard ordering types,
+	 *  the result is void, matching std::common_comparison_category_t.
 	 */
 	template<typename... T>
-	using OrderingResult = Detail::OrderingResultImpl<T...>::result_t;
+		requires (sizeof...(T) % 2 == 0)
+	using OrderingResult = decltype(
+		Detail::orderingResult<T...>(std::make_index_sequence<sizeof...(T) / 2>{})
+	);
 	
 	/**
 	 * @brief

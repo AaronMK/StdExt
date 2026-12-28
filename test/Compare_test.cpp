@@ -172,4 +172,24 @@ void testCompare()
 			UniformOrderingResult<int, float, std::string>
 		>
 	);
+
+	static_assert( std::same_as<UniformOrderingResult<int>, std::strong_ordering> );
+	static_assert( std::same_as<UniformOrderingResult<std::string, int>, std::strong_ordering> );
+	static_assert( std::same_as<UniformOrderingResult<int, float>, std::partial_ordering> );
+
+	// Each pair is compared, so pairs of differing types combine their categories.
+	static_assert( std::same_as<OrderingResult<int, int>, std::strong_ordering> );
+	static_assert( std::same_as<OrderingResult<int, int, float, double>, std::partial_ordering> );
+	static_assert(
+		std::same_as<
+			OrderingResult<int, long, std::string, const char*, float, float>,
+			std::partial_ordering
+		>
+	);
+
+	// A result that is not an ordering type gives void, even for a single type or pair.
+	static_assert( std::same_as<UniformOrderingResult<IntThreeWay>, void> );
+	static_assert( std::same_as<UniformOrderingResult<IntThreeWay, int>, void> );
+	static_assert( std::same_as<OrderingResult<IntThreeWay, IntThreeWay>, void> );
+	static_assert( std::same_as<OrderingResult<int, int, IntThreeWay, IntThreeWay>, void> );
 }
