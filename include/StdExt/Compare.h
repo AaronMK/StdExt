@@ -30,6 +30,33 @@ namespace StdExt
 		auto orderingResult(std::index_sequence<I...>) -> std::common_comparison_category_t<
 			std::compare_three_way_result_t<nth_type_t<2 * I, T...>, nth_type_t<2 * I + 1, T...>>...
 		>;
+
+		/**
+		 * @internal
+		 * @brief
+		 *  Never called.  Its return type is std::true_type if T[2 * I] <=> T[2 * I + 1] is
+		 *  noexcept on const operands for each I, and std::false_type otherwise.  It is used only
+		 *  within decltype by compare().
+		 */
+		template<typename... T, size_t... I>
+		auto nothrowPairCompare(std::index_sequence<I...>) -> std::bool_constant<(
+			noexcept(
+				std::declval<const nth_type_t<2 * I, T...>&>() <=>
+				std::declval<const nth_type_t<2 * I + 1, T...>&>()
+			) && ...
+		)>;
+
+		/**
+		 * @internal
+		 * @brief
+		 *  True if the three-way comparison of each pair of T types (T[0] <=> T[1],
+		 *  T[2] <=> T[3], ...) is noexcept on const operands.
+		 */
+		template<typename... T>
+			requires (sizeof...(T) % 2 == 0)
+		constexpr bool NothrowPairCompare = decltype(
+			nothrowPairCompare<T...>(std::make_index_sequence<sizeof...(T) / 2>{})
+		)::value;
 	}
 
 	/**
@@ -370,9 +397,13 @@ namespace StdExt
 	 * @brief
 	 *  Runs a comparison operation on iteratively on each set of two parameters until it
 	 *  finds a pair that are not equal and returns the result of that compare operation.
+	 *
+	 * @details
+	 *  It is noexcept if the three-way comparison of every pair is noexcept.
 	 */
 	template<typename left_t, typename right_t, typename ...args_t>
-	constexpr auto compare(const left_t& left, const right_t& right, const args_t& ...args) noexcept
+	constexpr auto compare(const left_t& left, const right_t& right, const args_t& ...args)
+		noexcept( Detail::NothrowPairCompare<left_t, right_t, args_t...> )
 	{
 		static_assert(sizeof...(args) % 2 == 0, "Agrument count must be a multiple of 2.");
 		static_assert( OrderingClass< OrderingResult<left_t, right_t, args_t...> >, "Each pair of types must support ordering.");

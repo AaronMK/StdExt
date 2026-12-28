@@ -1,5 +1,7 @@
 #include <StdExt/Compare.h>
+#include <StdExt/Test/Test.h>
 
+#include <stdexcept>
 #include <string>
 
 using namespace StdExt;
@@ -135,6 +137,22 @@ struct NonConstEquality
 	}
 };
 
+/**
+ * Has a three-way comparison that is not noexcept, and throws if the values are equal.
+ */
+struct ThrowingCompare
+{
+	int value = 0;
+
+	std::strong_ordering operator<=>(const ThrowingCompare& other) const
+	{
+		if (value == other.value)
+			throw std::runtime_error("Equal values compared.");
+
+		return value <=> other.value;
+	}
+};
+
 void testCompare()
 {
 	static_assert(  HasThreeWayCompareWith<std::string> );
@@ -192,4 +210,24 @@ void testCompare()
 	static_assert( std::same_as<UniformOrderingResult<IntThreeWay, int>, void> );
 	static_assert( std::same_as<OrderingResult<IntThreeWay, IntThreeWay>, void> );
 	static_assert( std::same_as<OrderingResult<int, int, IntThreeWay, IntThreeWay>, void> );
+
+	// compare() is noexcept only if the three-way comparison of every pair is.
+	static_assert(  noexcept(compare(1, 2)) );
+	static_assert(  noexcept(compare(1, 2, 1.0f, 2.0)) );
+	static_assert( !noexcept(compare(ThrowingCompare{}, ThrowingCompare{})) );
+	static_assert( !noexcept(compare(1, 1, ThrowingCompare{}, ThrowingCompare{})) );
+	static_assert( !noexcept(compare(ThrowingCompare{}, ThrowingCompare{}, 1, 1)) );
+
+	Test::testForResult<std::strong_ordering>(
+		"compare() returns the first unequal pair without comparing later pairs.",
+		std::strong_ordering::less, compare(1, 2, ThrowingCompare{}, ThrowingCompare{})
+	);
+
+	Test::testForException<std::runtime_error>(
+		"compare() propagates an exception thrown by the three-way comparison of a pair.",
+		[]()
+		{
+			compare(1, 1, ThrowingCompare{3}, ThrowingCompare{3});
+		}
+	);
 }
