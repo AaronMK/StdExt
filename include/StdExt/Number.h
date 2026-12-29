@@ -380,6 +380,20 @@ namespace StdExt
 		/**
 		 * @brief
 		 *  Parses the string into a number.
+		 *
+		 * @details
+		 *  Parsing does not depend on the locale: the decimal separator is always '.'.
+		 *  Leading whitespace and a leading '+' are skipped, and parsing stops at the first
+		 *  character that cannot be part of the number.  Whole numbers without an exponent,
+		 *  including ones written with a decimal point such as "7.0", are stored as integers
+		 *  if they fit in int64_t or uint64_t.  Other numbers are stored as floating point,
+		 *  and numbers too small for a double become zero.
+		 *
+		 * @throws std::invalid_argument
+		 *  If the string does not start with a number.
+		 *
+		 * @throws std::out_of_range
+		 *  If the number is too large for a double.
 		 */
 		static Number parse(const String& str);
 

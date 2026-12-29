@@ -4,7 +4,9 @@
 #include <StdExt/Utility.h>
 #include <StdExt/Type.h>
 
+#include <cmath>
 #include <limits>
+#include <string>
 
 using namespace StdExt;
 using namespace StdExt::Test;
@@ -181,6 +183,68 @@ void testNumber()
 	testForException<std::out_of_range>(
 		"Parsing a number that is too large for a double throws.",
 		[]() { Number::parse(u8"1e999"); }
+	);
+
+	testForException<std::out_of_range>(
+		"Parsing a number that is too large for a double, written without an exponent, throws.",
+		[]() { Number::parse(String(std::u8string(400, u8'9'))); }
+	);
+
+	testForException<std::invalid_argument>(
+		"Parsing empty text throws.",
+		[]() { Number::parse(u8""); }
+	);
+
+	testForException<std::invalid_argument>(
+		"Parsing a sign followed by another sign throws.",
+		[]() { Number::parse(u8"+-5"); }
+	);
+
+	testForResult<bool>(
+		"Parsing a number that is too small for a double gives zero.",
+		true, Number::parse(u8"1e-400").value<float64_t>() == 0.0
+	);
+
+	testForResult<bool>(
+		"Parsing a number that is too small for a double, written without an exponent, gives zero.",
+		true, Number::parse(String(u8"0." + std::u8string(400, u8'0') + u8"1")).value<float64_t>() == 0.0
+	);
+
+	testForResult<bool>(
+		"Parsing a negative number that is too small for a double gives negative zero.",
+		true, std::signbit(Number::parse(u8"-1e-400").value<float64_t>())
+	);
+
+	testForResult<uint32_t>(
+		"Leading whitespace and a plus sign are skipped when parsing.",
+		42, Number::parse(u8" \t+42").value<uint32_t>()
+	);
+
+	testForResult<int32_t>(
+		"Parsing stops at the first character that is not part of the number.",
+		12, Number::parse(u8"12abc").value<int32_t>()
+	);
+
+	testForResult(
+		"A whole number with a decimal point is stored as an integer.",
+		Type<uint64_t>::index(), Number::parse(u8"7.0").storedAsIndex()
+	);
+
+	testForResult(
+		"A negative whole number with a decimal point is stored as an integer.",
+		Type<int64_t>::index(), Number::parse(u8"-7.0").storedAsIndex()
+	);
+
+	testForResult<bool>(
+		"Floating point values are written in their shortest form.",
+		true, Number(0.1).toString() == u8"0.1" && Number(1e20).toString() == u8"1e+20"
+	);
+
+	testForResult<bool>(
+		"Integers are written without a decimal point or exponent.",
+		true,
+		Number(int64_t{-9223372036854775807 - 1}).toString() == u8"-9223372036854775808" &&
+		Number(uint64_t{18446744073709551615u}).toString() == u8"18446744073709551615"
 	);
 
 	Number parsed_num = Number::parse(u8"-3.3");
