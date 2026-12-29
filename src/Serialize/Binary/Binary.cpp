@@ -1,4 +1,3 @@
-#include <StdExt/Serialize/Serialize.h>
 #include <StdExt/Serialize/Exceptions.h>
 #include <StdExt/Serialize/Binary/Binary.h>
 

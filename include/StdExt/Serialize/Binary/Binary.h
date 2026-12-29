@@ -1,7 +1,7 @@
 #ifndef _STD_EXT_SERIALIZE_BINARY_H_
 #define _STD_EXT_SERIALIZE_BINARY_H_
 
-#include "../Serialize.h"
+#include "../../StdExt.h"
 
 #include "../../Streams/ByteStream.h"
 

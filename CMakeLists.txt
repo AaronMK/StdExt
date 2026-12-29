@@ -49,7 +49,6 @@ set(STD_EXT_PUBLIC_HEADERS
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Memory/TaggedPtr.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Memory/Utility.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Serialize/Exceptions.h
-	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Serialize/Serialize.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Serialize/Binary/Binary.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Serialize/Text/Text.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Serialize/XML/Element.h
@@ -57,7 +56,6 @@ set(STD_EXT_PUBLIC_HEADERS
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Signals/CallableHandler.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Signals/Constant.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Signals/Event.h
-	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Signals/EventHandler.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Signals/FunctionHandlers.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Signals/Invocable.h
 	${CMAKE_CURRENT_LIST_DIR}/include/StdExt/Signals/Settable.h

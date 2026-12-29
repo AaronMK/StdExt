@@ -1,7 +1,7 @@
 #ifndef _STD_EXT_SERIALIZE_XML_ELEMENT_H_
 #define _STD_EXT_SERIALIZE_XML_ELEMENT_H_
 
-#include "../Serialize.h"
+#include "../../StdExt.h"
 #include "../Exceptions.h"
 
 #include "../../String.h"
