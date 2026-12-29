@@ -211,6 +211,14 @@ namespace StdExt
 			return *this;
 		}
 
+		/*
+		 * The const char_t* overloads exist so that comparing with a string literal is not
+		 * ambiguous.  A literal converts to both view_t and StringBase with a single
+		 * user-defined conversion, but to const char_t* with only a standard conversion.
+		 *
+		 * The != and reversed operators are generated from these by the compiler.
+		 */
+
 		auto operator<=>(const view_t& other) const noexcept
 		{
 			return mView <=> other;
@@ -221,24 +229,32 @@ namespace StdExt
 			return mView <=> other.mView;
 		}
 
+		/**
+		 * @brief
+		 *  Compares with the null terminated string <i>other</i>, which must not be null.
+		 */
+		auto operator<=>(const char_t* other) const noexcept
+		{
+			return mView <=> view_t(other);
+		}
+
 		bool operator==(const view_t& other) const noexcept
 		{
-			return (size() == other.size() && 0 == mView.compare(other));
+			return mView == other;
 		}
 
 		bool operator==(const StringBase& other) const noexcept
 		{
-			return (size() == other.size() && 0 == mView.compare(other.mView));
+			return mView == other.mView;
 		}
 
-		bool operator!=(const view_t& other) const noexcept
+		/**
+		 * @brief
+		 *  Compares with the null terminated string <i>other</i>, which must not be null.
+		 */
+		bool operator==(const char_t* other) const noexcept
 		{
-			return (size() != other.size() || 0 != mView.compare(other));
-		}
-
-		bool operator!=(const StringBase& other) const noexcept
-		{
-			return (size() != other.size() || 0 != mView.compare(other.mView));
+			return mView == view_t(other);
 		}
 
 		StringBase operator+(const view_t& other) const

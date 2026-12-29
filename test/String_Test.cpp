@@ -228,4 +228,35 @@ void testString()
 		"since original was also null-terminated.",
 		true, nullTerminated.data() == subStr.data()
 	);
+
+	{
+		const String text(u8"Hello");
+		const String same(u8"Hello");
+		const std::u8string_view view(u8"Hello");
+
+		Test::testForResult<bool>(
+			"String compares equal to a string literal on either side.",
+			true, text == u8"Hello" && u8"Hello" == text
+		);
+
+		Test::testForResult<bool>(
+			"String compares not equal to a different string literal on either side.",
+			true, text != u8"World" && u8"World" != text && !(text != u8"Hello")
+		);
+
+		Test::testForResult<bool>(
+			"String does not compare equal to a string literal that it is a prefix of.",
+			false, text == u8"Hello World"
+		);
+
+		Test::testForResult<bool>(
+			"String is ordered against string literals on either side.",
+			true, text < u8"World" && u8"Apple" < text && text >= u8"Hello" && (text <=> u8"Hello") == 0
+		);
+
+		Test::testForResult<bool>(
+			"String compares with string views and other strings on either side.",
+			true, text == view && view == text && text == same && !(text != view) && !(text != same)
+		);
+	}
 }
