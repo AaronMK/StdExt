@@ -62,6 +62,12 @@ static_assert(Number::convert<int64_t>(uint32_t{5}) == 5);
 static_assert(Number::convert<int8_t>(uint32_t{100}) == 100);
 static_assert(Number::convert<int32_t>(uint64_t{1000000}) == 1000000);
 
+// Integer -> Integer: exact limits of the result type
+static_assert(Number::convert<int8_t>(int32_t{-128}) == -128);
+static_assert(Number::convert<uint8_t>(int32_t{255}) == 255);
+static_assert(Number::convert<int64_t>(uint64_t{9223372036854775807u}) == 9223372036854775807);
+static_assert(Number::convert<uint64_t>(int64_t{9223372036854775807}) == 9223372036854775807u);
+
 // ---- Number::clampConvert static_assert tests (non-throwing paths) ----------
 
 // Same type
@@ -142,6 +148,12 @@ static_assert(Number::clampConvert<int32_t>(uint64_t{1000000}) == 1000000);
 
 // Unsigned -> Signed: sizeof(value) >= sizeof(result), clamped high
 static_assert(Number::clampConvert<int8_t>(uint32_t{200}) == 127);
+
+// Integer -> Integer: 64-bit extremes
+static_assert(Number::clampConvert<int64_t>(std::numeric_limits<uint64_t>::max()) == std::numeric_limits<int64_t>::max());
+static_assert(Number::clampConvert<uint64_t>(std::numeric_limits<int64_t>::lowest()) == 0);
+static_assert(Number::clampConvert<int32_t>(std::numeric_limits<int64_t>::lowest()) == std::numeric_limits<int32_t>::lowest());
+static_assert(Number::clampConvert<uint32_t>(std::numeric_limits<int64_t>::max()) == std::numeric_limits<uint32_t>::max());
 
 template<FloatingPoint T>
 static void testExactText()
@@ -399,6 +411,22 @@ void testNumber()
 		[]()
 		{
 			Number::convert<int8_t>(uint32_t{200});
+		}
+	);
+
+	testForException<std::range_error>(
+		"Number::convert throws range_error on unsigned->signed overflow of the same size (uint64_t -> int64_t).",
+		[]()
+		{
+			Number::convert<int64_t>(uint64_t{9223372036854775808u});
+		}
+	);
+
+	testForException<std::range_error>(
+		"Number::convert throws range_error on signed->unsigned underflow of the same size (int64_t -> uint64_t).",
+		[]()
+		{
+			Number::convert<uint64_t>(int64_t{-1});
 		}
 	);
 

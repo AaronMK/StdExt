@@ -14,6 +14,7 @@
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 #ifdef _MSC_VER
@@ -110,10 +111,7 @@ namespace StdExt
 				// Integer -> Float: all integer values fit within float/double range.
 				return static_cast<result_t>(value);
 			}
-			else if constexpr (
-					(FloatingPoint<value_t> && FloatingPoint<result_t>) ||
-					(SignedIntegral<value_t> && SignedIntegral<result_t>)
-				)
+			else if constexpr (FloatingPoint<value_t> && FloatingPoint<result_t>)
 			{
 				if constexpr (sizeof(value_t) < sizeof(result_t))
 				{
@@ -143,56 +141,12 @@ namespace StdExt
 
 				return static_cast<result_t>(value);
 			}
-			else if constexpr (Unsigned<value_t> && Unsigned<result_t>)
+			else if constexpr (Integral<value_t> && Integral<result_t>)
 			{
-				if constexpr (sizeof(value_t) <= sizeof(result_t))
-				{
-					return static_cast<result_t>(value);
-				}
-				else
-				{
-					constexpr value_t max_val = static_cast<value_t>(std::numeric_limits<result_t>::max());
-					
-					if (value > max_val)
-						throw std::range_error(RangeMessage);
-					
-					return static_cast<result_t>(value);
-				}
-			}
-			else if constexpr (SignedIntegral<value_t> && Unsigned<result_t>)
-			{
-				if (value < 0)
+				if ( !std::in_range<result_t>(value) )
 					throw std::range_error(RangeMessage);
 
-				if constexpr (sizeof(value_t) <= sizeof(result_t))
-				{
-					return static_cast<result_t>(value);
-				}
-				else
-				{
-					constexpr value_t max_val = static_cast<value_t>(std::numeric_limits<result_t>::max());
-
-					if (value > max_val)
-						throw std::range_error(RangeMessage);
-
-					return static_cast<result_t>(value);
-				}
-			}
-			else if constexpr (Unsigned<value_t> && SignedIntegral<result_t>)
-			{
-				if constexpr (sizeof(value_t) < sizeof(result_t))
-				{
-					return static_cast<result_t>(value);
-				}
-				else
-				{
-					constexpr value_t max_val = static_cast<value_t>(std::numeric_limits<result_t>::max());
-
-					if (value > max_val)
-						throw std::range_error(RangeMessage);
-
-					return static_cast<result_t>(value);
-				}
+				return static_cast<result_t>(value);
 			}
 			else
 			{
@@ -221,10 +175,7 @@ namespace StdExt
 				// Integer -> Float: all integer values fit within float/double range.
 				return static_cast<result_t>(value);
 			}
-			else if constexpr (
-					(FloatingPoint<value_t> && FloatingPoint<result_t>) ||
-					(SignedIntegral<value_t> && SignedIntegral<result_t>)
-				)
+			else if constexpr (FloatingPoint<value_t> && FloatingPoint<result_t>)
 			{
 				if constexpr (sizeof(value_t) < sizeof(result_t))
 				{
@@ -260,56 +211,15 @@ namespace StdExt
 
 				return static_cast<result_t>(value);
 			}
-			else if constexpr (Unsigned<value_t> && Unsigned<result_t>)
+			else if constexpr (Integral<value_t> && Integral<result_t>)
 			{
-				if constexpr (sizeof(value_t) <= sizeof(result_t))
-				{
-					return static_cast<result_t>(value);
-				}
-				else
-				{
-					constexpr value_t max_val = static_cast<value_t>(std::numeric_limits<result_t>::max());
+				if ( std::cmp_greater(value, std::numeric_limits<result_t>::max()) )
+					return std::numeric_limits<result_t>::max();
 
-					if (value > max_val)
-						return std::numeric_limits<result_t>::max();
+				if ( std::cmp_less(value, std::numeric_limits<result_t>::lowest()) )
+					return std::numeric_limits<result_t>::lowest();
 
-					return static_cast<result_t>(value);
-				}
-			}
-			else if constexpr (SignedIntegral<value_t> && Unsigned<result_t>)
-			{
-				if (value < 0)
-					return result_t(0);
-
-				if constexpr (sizeof(value_t) <= sizeof(result_t))
-				{
-					return static_cast<result_t>(value);
-				}
-				else
-				{
-					constexpr value_t max_val = static_cast<value_t>(std::numeric_limits<result_t>::max());
-
-					if (value > max_val)
-						return std::numeric_limits<result_t>::max();
-
-					return static_cast<result_t>(value);
-				}
-			}
-			else if constexpr (Unsigned<value_t> && SignedIntegral<result_t>)
-			{
-				if constexpr (sizeof(value_t) < sizeof(result_t))
-				{
-					return static_cast<result_t>(value);
-				}
-				else
-				{
-					constexpr value_t max_val = static_cast<value_t>(std::numeric_limits<result_t>::max());
-
-					if (value > max_val)
-						return std::numeric_limits<result_t>::max();
-
-					return static_cast<result_t>(value);
-				}
+				return static_cast<result_t>(value);
 			}
 			else
 			{
