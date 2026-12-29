@@ -206,8 +206,8 @@ namespace StdExt
 			return toChars(std::get<int64_t>(mValue));
 		else if (std::holds_alternative<uint64_t>(mValue))
 			return toChars(std::get<uint64_t>(mValue));
-		else if (std::holds_alternative<double_t>(mValue))
-			return toChars(std::get<double_t>(mValue));
+		else if (std::holds_alternative<float64_t>(mValue))
+			return toChars(std::get<float64_t>(mValue));
 		else
 			throw invalid_operation("Unknown internal numeric type.");
 	}
@@ -253,8 +253,8 @@ namespace StdExt
 			return typeid(int64_t);
 		else if (std::holds_alternative<uint64_t>(mValue))
 			return typeid(uint64_t);
-		else if (std::holds_alternative<double_t>(mValue))
-			return typeid(double_t);
+		else if (std::holds_alternative<float64_t>(mValue))
+			return typeid(float64_t);
 		else
 			return typeid(void);
 	}

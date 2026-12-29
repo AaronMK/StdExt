@@ -351,8 +351,8 @@ namespace StdExt
 				return convert<T>(std::get<int64_t>(mValue));
 			else if (std::holds_alternative<uint64_t>(mValue))
 				return convert<T>(std::get<uint64_t>(mValue));
-			else if (std::holds_alternative<double_t>(mValue))
-				return convert<T>(std::get<double_t>(mValue));
+			else if (std::holds_alternative<float64_t>(mValue))
+				return convert<T>(std::get<float64_t>(mValue));
 			else
 				throw std::logic_error("No numeric value is held.");
 		}
