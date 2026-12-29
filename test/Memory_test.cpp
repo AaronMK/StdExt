@@ -22,6 +22,19 @@ using namespace std;
 using namespace StdExt;
 using namespace StdExt::Test;
 
+/**
+ * Passes if swap_endianness() and the native byte order conversions accept T.
+ */
+template<typename T>
+concept CanSwapEndianness = requires (T value)
+{
+	swap_endianness(value);
+	to_little_endian(value);
+	to_big_endian(value);
+	from_little_endian(value);
+	from_big_endian(value);
+};
+
 class alignas(32) HighAlign
 {
 	char mData[32];
@@ -568,6 +581,71 @@ void testMemory()
 
 #	pragma region Endianness
 	{
+		// swap_endianness() can be used in constant expressions.
+		static_assert( swap_endianness<uint16_t>(0x1234) == 0x3412 );
+		static_assert( swap_endianness<uint32_t>(0x12345678u) == 0x78563412u );
+		static_assert( swap_endianness<uint64_t>(0x0102030405060708ull) == 0x0807060504030201ull );
+		static_assert( swap_endianness<int16_t>(int16_t{-2}) == int16_t{-257} );
+		static_assert( swap_endianness(swap_endianness(-12787.287635894512879)) == -12787.287635894512879 );
+		static_assert(
+			std::bit_cast<uint32_t>(swap_endianness(1.0f)) == swap_endianness(std::bit_cast<uint32_t>(1.0f))
+		);
+
+		// Character code units have a byte order, so they are swapped like integers.
+		static_assert( swap_endianness(u'\x1234') == u'\x3412' );
+		static_assert( swap_endianness(U'\x00012345') == U'\x45230100' );
+		static_assert( swap_endianness(u8'a') == u8'a' );
+		static_assert( swap_endianness('a') == 'a' );
+		static_assert(
+			swap_endianness(L'\x1234') ==
+			( sizeof(wchar_t) == 2 ? static_cast<wchar_t>(0x3412) : static_cast<wchar_t>(0x34120000) )
+		);
+
+		// Enums are swapped as their underlying integer.
+		enum class TestEnum : uint32_t { Value = 0x11223344u };
+		enum UnscopedEnum : uint16_t { UnscopedValue = 0x1234 };
+		enum class ByteEnum : uint8_t { Value = 0x12 };
+
+		static_assert( swap_endianness(TestEnum::Value) == TestEnum{0x44332211u} );
+		static_assert( swap_endianness(UnscopedValue) == UnscopedEnum{0x3412} );
+		static_assert( swap_endianness(ByteEnum::Value) == ByteEnum::Value );
+		static_assert( from_big_endian(to_big_endian(TestEnum::Value)) == TestEnum::Value );
+
+		// A bool is a single byte, so it is unchanged.
+		static_assert( swap_endianness(true) == true && swap_endianness(false) == false );
+		static_assert( to_big_endian(true) == true && from_little_endian(false) == false );
+
+		// Only arithmetic, character, enum, and bool types are accepted.
+
+		static_assert(  CanSwapEndianness<uint32_t> && CanSwapEndianness<float64_t> );
+		static_assert(  CanSwapEndianness<char> && CanSwapEndianness<char8_t> );
+		static_assert(  CanSwapEndianness<char16_t> && CanSwapEndianness<char32_t> && CanSwapEndianness<wchar_t> );
+		static_assert(  CanSwapEndianness<TestEnum> && CanSwapEndianness<UnscopedEnum> );
+		static_assert(  CanSwapEndianness<bool> );
+		static_assert( !CanSwapEndianness<int*> );
+		static_assert( !CanSwapEndianness<std::string> );
+
+		static_assert(  EndianSwappable<int16_t> && EndianSwappable<char16_t> && EndianSwappable<TestEnum> );
+		static_assert(  EndianSwappable<bool> );
+		static_assert( !EndianSwappable<int*> && !EndianSwappable<std::string> );
+
+		{
+			// Values that are not known at compile time use the compiler intrinsics.
+			volatile uint32_t runtime_u32 = 0x12345678u;
+			volatile float64_t runtime_f64 = -12787.287635894512879;
+
+			testForResult<uint32_t>(
+				"swap_endianness() of a runtime value matches the constant expression result. (uint32_t)",
+				0x78563412u, swap_endianness<uint32_t>(runtime_u32)
+			);
+
+			testForResult<uint64_t>(
+				"swap_endianness() of a runtime value matches the constant expression result. (float64_t)",
+				std::bit_cast<uint64_t>(swap_endianness(-12787.287635894512879)),
+				std::bit_cast<uint64_t>(swap_endianness<float64_t>(runtime_f64))
+			);
+		}
+
 		testForResult<uint8_t>(
 			"Single byte types should not really have endianess. (uint8_t)",
 			12, swap_endianness<uint8_t>(12)
@@ -576,11 +654,6 @@ void testMemory()
 		testForResult<int8_t>(
 			"Single byte types should not really have endianess. (int8_t)",
 			-3, swap_endianness<int8_t>(-3)
-		);
-
-		testForResult<bool>(
-			"Single byte types should not really have endianess. (bool)",
-			true, swap_endianness<bool>(true)
 		);
 
 		testForResult<uint16_t>(

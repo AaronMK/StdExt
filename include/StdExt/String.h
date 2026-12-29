@@ -285,7 +285,7 @@ namespace StdExt
 			return ret;
 		}
 
-		const char_t& operator[](size_t index)
+		const char_t& operator[](size_t index) const
 		{
 			return mView[index];
 		}
