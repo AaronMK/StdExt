@@ -26,11 +26,36 @@ namespace StdExt
 
 	namespace Detail
 	{
-		template<typename from_t, typename to_t>
-		concept StaticCastable = requires (from_t ptr) { static_cast<to_t>(ptr); };
+		/**
+		 * @brief
+		 *  Fails if base_ptr_t points to a base class of what derived_ptr_t points to, and that
+		 *  base is ambiguous or inaccessible.  Passes for all other types.
+		 *
+		 * @details
+		 *  MSVC accepts casts involving ambiguous or inaccessible bases in requires expressions,
+		 *  only to fail when compiling the actual cast, so this has to be checked explicitly.
+		 */
+		template<typename derived_ptr_t, typename base_ptr_t>
+		concept UsableBase =
+			!std::is_class_v< std::remove_pointer_t<derived_ptr_t> > ||
+			!std::is_class_v< std::remove_pointer_t<base_ptr_t> > ||
+			!std::is_base_of_v< std::remove_pointer_t<base_ptr_t>, std::remove_pointer_t<derived_ptr_t> > ||
+			std::is_convertible_v<
+				std::remove_cv_t< std::remove_pointer_t<derived_ptr_t> >*,
+				std::remove_cv_t< std::remove_pointer_t<base_ptr_t> >*
+			>;
 
 		template<typename from_t, typename to_t>
-		concept DynamicCastable = requires (from_t ptr) { dynamic_cast<to_t>(ptr); };
+		concept StaticCastable =
+			UsableBase<from_t, to_t> && UsableBase<to_t, from_t> &&
+			requires (from_t ptr) { static_cast<to_t>(ptr); };
+
+		// Casts from an ambiguous or inaccessible base are valid here, since they are
+		// resolved at runtime.
+		template<typename from_t, typename to_t>
+		concept DynamicCastable =
+			UsableBase<from_t, to_t> &&
+			requires (from_t ptr) { dynamic_cast<to_t>(ptr); };
 
 		/**
 		 * @brief

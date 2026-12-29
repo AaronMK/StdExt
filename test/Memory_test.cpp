@@ -68,6 +68,11 @@ namespace
 	struct CastPlainOther { int b = 2; };
 	struct CastPlain : public CastPlainOther, public CastPlainBase {};
 
+	struct CastPlainLeft : public CastPlainBase {};
+	struct CastPlainRight : public CastPlainBase {};
+	struct CastPlainDiamond : public CastPlainLeft, public CastPlainRight {};
+	struct CastPlainPrivate : private CastPlainBase {};
+
 	template<typename out_t, typename in_t, typename... via_t>
 	concept CanCastPointer = requires (in_t ptr) { cast_pointer<out_t, via_t...>(ptr); };
 }
@@ -86,6 +91,17 @@ static void testCastPointer()
 	static_assert(  CanCastPointer<const CastBase*, const CastDiamond*, CastLeft> );
 	static_assert( !CanCastPointer<int*, float*> );
 	static_assert( !CanCastPointer<int, int*> );
+
+	// Without polymorphism, casts from ambiguous or private bases cannot be resolved at runtime.
+	static_assert( !CanCastPointer<CastPlainDiamond*, CastPlainBase*> );
+	static_assert(  CanCastPointer<CastPlainDiamond*, CastPlainBase*, CastPlainLeft> );
+	static_assert( !CanCastPointer<CastPlainPrivate*, CastPlainBase*> );
+	static_assert(  CanCastPointer<CastDiamond*, CastBase*> );
+
+	static_assert(  CanCastPointer<void*, CastDiamond*> );
+	static_assert(  CanCastPointer<CastDiamond*, void*> );
+	static_assert( !CanCastPointer<CastLeft*, const CastBase*> );
+	static_assert(  CanCastPointer<const CastLeft*, CastBase*> );
 
 	CastDiamond diamond;
 	CastBase* left  = static_cast<CastLeft*>(&diamond);

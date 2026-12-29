@@ -593,6 +593,32 @@ void testStreams()
 					);
 				}
 			);
+
+			testByCheck(
+				"FileStream can be written and read back after clear().",
+				[&]()
+				{
+					return noThrow(
+						[&]()
+						{
+							// Clear once with a pending write, and once after a read.
+							write<uint32_t>(&moved_file, 0x11111111);
+							moved_file.clear();
+
+							write<uint32_t>(&moved_file, 0x22222222);
+							moved_file.seek(0);
+							read<uint32_t>(&moved_file);
+							moved_file.clear();
+
+							write<uint16_t>(&moved_file, 0x3333);
+							moved_file.seek(0);
+
+							return moved_file.bytesAvailable() == 2 &&
+								read<uint16_t>(&moved_file) == 0x3333;
+						}
+					);
+				}
+			);
 		}
 
 		auto readFile = [&]()

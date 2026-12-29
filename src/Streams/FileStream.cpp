@@ -14,6 +14,10 @@
 #include <cstring>
 #include <stdexcept>
 
+#if defined(STD_EXT_WIN32)
+#	include <io.h>
+#endif
+
 using namespace std;
 
 #if defined(STD_EXT_WIN32)
@@ -26,10 +30,15 @@ using namespace std;
 			throw std::runtime_error("Failed to open file.");
 	}
 
-	static void freopen(FILE** stream, const wchar_t* mode, FILE* oldStream)
+	// The Windows runtime does not support a null path in freopen(), so the
+	// file is truncated in place.
+	static void truncate(FILE* file)
 	{
-		if (0 != _wfreopen_s(stream, nullptr, mode, oldStream) )
-			throw std::runtime_error("Failed to reopen file.");
+		// Seeking flushes pending writes and discards any buffered input.
+		if (0 != fseek(file, 0, SEEK_SET) || 0 != _chsize_s(_fileno(file), 0) )
+			throw std::runtime_error("Failed to truncate file.");
+
+		clearerr(file);
 	}
 #elif defined(STD_EXT_APPLE)
 #	define char_prefix(str) str
@@ -220,6 +229,9 @@ namespace StdExt::Streams
 		{
 			mLastOp = LastOp::None;
 
+		#if defined(STD_EXT_WIN32)
+			truncate(mFile);
+		#else
 			// freopen() closes the original file even when it fails, so the handle
 			// is released before the call to avoid keeping a closed FILE*.
 			FILE* oldFile = std::exchange(mFile, nullptr);
@@ -233,6 +245,7 @@ namespace StdExt::Streams
 				setFlags(INVALID);
 				throw;
 			}
+		#endif
 		}
 	}
 
