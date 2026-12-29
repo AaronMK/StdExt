@@ -14,6 +14,14 @@
 #	include <mutex>
 #	include <system_error>
 #	include <thread>
+#elif defined(STD_EXT_APPLE)
+#	include <dispatch/dispatch.h>
+
+#	include <condition_variable>
+#	include <memory>
+#	include <mutex>
+#	include <stdexcept>
+#	include <thread>
 #elif defined(STD_EXT_GCC) || defined(STD_EXT_CLANG)
 #	include <signal.h>
 #	include <functional>
@@ -170,11 +178,6 @@ namespace StdExt::Concurrent
 		}
 	};
 
-	void SysTimer::notify(Timer* timer)
-	{
-		timer->onTimeout();
-	}
-
 	SysTimer::SysTimer(Timer* timer)
 	{
 		auto context = std::make_unique<Context>();
@@ -226,6 +229,162 @@ namespace StdExt::Concurrent
 			mContext->schedule();
 	}
 
+#elif defined(STD_EXT_APPLE)
+
+	static dispatch_queue_t timer_queue = 
+		dispatch_queue_create("StdExt Timer Queue", DISPATCH_QUEUE_CONCURRENT);
+
+	struct SysTimer::Context
+	{
+		using lock_t = std::unique_lock<std::mutex>;
+
+		std::mutex              Mutex;
+		std::condition_variable HandlerDone;
+
+		dispatch_source_t   DispatchSource{nullptr};
+		Timer*              ParentTimer{nullptr};
+
+		dispatch_time_t     FirstTimeout{DISPATCH_TIME_FOREVER};
+		uint64_t            Interval{DISPATCH_TIME_FOREVER};
+		bool                Repeating{false};
+
+		// True if there is a timeout to wait for.
+		bool                Armed{false};
+
+		// True while a timeout is being handled, which is done by HandlerThread.
+		bool                InHandler{false};
+		std::thread::id     HandlerThread{};
+
+		// The number of threads in stop() waiting for the handler to finish.
+		size_t              StopWaiters{0};
+
+		bool isHandlerThread() const
+		{
+			return InHandler && std::this_thread::get_id() == HandlerThread;
+		}
+
+		/**
+		 * Schedules the dispatch source for FirstTimeout.  Mutex must be held.
+		 */
+		void schedule()
+		{
+			dispatch_source_set_timer(DispatchSource, FirstTimeout, Interval, 0);
+		}
+
+		/**
+		 * Cancels the timeout being waited for.  Mutex must be held.
+		 */
+		void disarm()
+		{
+			Armed = false;
+			dispatch_source_set_timer(
+				DispatchSource, DISPATCH_TIME_FOREVER, DISPATCH_TIME_FOREVER, 0
+			);
+		}
+
+		// The dispatch source never runs more than one of its handlers at a time.
+		static void handleTimer(void* param) noexcept
+		{
+			auto context = access_as<Context*>(param);
+			lock_t lock(context->Mutex);
+
+			if ( !context->Armed )
+				return;
+
+			// An event that was already pending when the timer was restarted can arrive early.
+			if ( dispatch_time(DISPATCH_TIME_NOW, 0) < context->FirstTimeout )
+			{
+				context->schedule();
+				return;
+			}
+
+			if ( !context->Repeating )
+				context->Armed = false;
+
+			context->InHandler     = true;
+			context->HandlerThread = std::this_thread::get_id();
+
+			// The parent may be destroyed by its own handler, so it can not be used after this.
+			lock.unlock();
+			notify(context->ParentTimer);
+			lock.lock();
+
+			context->InHandler     = false;
+			context->HandlerThread = std::thread::id{};
+			context->HandlerDone.notify_all();
+		}
+
+		/**
+		 * Runs once the source is cancelled and none of its handlers are running.
+		 */
+		static void handleDestruction(void* param) noexcept
+		{
+			auto context = access_as<Context*>(param);
+
+			dispatch_release(context->DispatchSource);
+			delete context;
+		}
+	};
+
+	SysTimer::SysTimer(Timer* timer)
+	{
+		auto context = std::make_unique<Context>();
+
+		context->ParentTimer    = timer;
+		context->DispatchSource = dispatch_source_create(
+			DISPATCH_SOURCE_TYPE_TIMER, 0, 0, timer_queue
+		);
+
+		if ( nullptr == context->DispatchSource )
+			throw std::runtime_error("Failed to create timer.");
+
+		mContext = context.release();
+
+		auto source = mContext->DispatchSource;
+
+		dispatch_set_context(source, mContext);
+		dispatch_source_set_event_handler_f(source, &Context::handleTimer);
+		dispatch_source_set_cancel_handler_f(source, &Context::handleDestruction);
+		dispatch_source_set_timer(source, DISPATCH_TIME_FOREVER, DISPATCH_TIME_FOREVER, 0);
+		dispatch_activate(source);
+	}
+
+	SysTimer::~SysTimer()
+	{
+		stop();
+
+		// The context is released by handleDestruction(), after any handler has returned.
+		dispatch_source_cancel(mContext->DispatchSource);
+	}
+
+	void SysTimer::start(const Chrono::Milliseconds& ms, bool repeating)
+	{
+		Context::lock_t lock(mContext->Mutex);
+
+		// Another thread stopping the timer takes precedence over its handler restarting it.
+		if ( mContext->StopWaiters > 0 && mContext->isHandlerThread() )
+			return;
+
+		int64_t ns_interval = duration_cast<nanoseconds>(ms).count();
+
+		mContext->FirstTimeout = dispatch_time(DISPATCH_TIME_NOW, ns_interval);
+		mContext->Interval     = repeating ?
+			static_cast<uint64_t>(ns_interval) : DISPATCH_TIME_FOREVER;
+		mContext->Repeating    = repeating;
+		mContext->Armed        = true;
+
+		mContext->schedule();
+	}
+
+#endif
+
+#if defined(STD_EXT_WIN32) || defined(STD_EXT_APPLE)
+
+	void SysTimer::notify(Timer* timer)
+	{
+		timer->onTimeout();
+	}
+
 	void SysTimer::stop()
 	{
 		Context::lock_t lock(mContext->Mutex);
@@ -274,112 +433,6 @@ namespace StdExt::Concurrent
 	void Timer::stop()
 	{
 		mSysTimer.stop();
-	}
-
-#elif defined(STD_EXT_APPLE)
-
-	static dispatch_queue_t timer_queue = 
-		dispatch_queue_create("StdExt Timer Queue", DISPATCH_QUEUE_CONCURRENT);
-
-	using recurse_lock_t = std::unique_lock<std::recursive_mutex>;
-
-	void SysTimer::handleTimer(void* ctxt)
-	{
-		auto timer_context = access_as<TimerContext*>(ctxt);
-		recurse_lock_t lock(timer_context->InTimer);
-
-		if ( timer_context->ParentTimer )
-			timer_context->ParentTimer->onTimeout();
-	}
-	
-	void SysTimer::handleDestruction(void* ctxt)
-	{
-		auto timer_context = access_as<TimerContext*>(ctxt);
-
-		dispatch_release(timer_context->DispatchSource);
-		delete timer_context;
-	}
-
-	SysTimer::SysTimer(Timer* timer, const Chrono::Milliseconds& ms, bool one_shot)
-	{
-		using namespace std::chrono;
-
-		mContext = new TimerContext();
-		mContext->ParentTimer    = timer;
-		mContext->DispatchSource = dispatch_source_create(
-			DISPATCH_SOURCE_TYPE_TIMER, 0, 0, timer_queue
-		);
-
-		if (NULL == mContext->DispatchSource)
-		{
-			delete mContext;
-			throw std::runtime_error("Failed to create timer;");
-		}
-
-		auto sys_timer = mContext->DispatchSource;
-
-		dispatch_set_context(sys_timer, mContext);
-		dispatch_source_set_event_handler_f(sys_timer, &handleTimer);
-		dispatch_source_set_cancel_handler_f(sys_timer, &handleDestruction);
-
-		int64_t ns_interval = duration_cast<nanoseconds>(ms).count();
-		dispatch_time_t dt_start = dispatch_time(DISPATCH_TIME_NOW, ns_interval);
-
-		uint64_t ui_interval = ( one_shot ) ?
-			DISPATCH_TIME_FOREVER : static_cast<uint64_t>(ns_interval);
-
-		dispatch_source_set_timer(sys_timer, dt_start, ui_interval, 0);
-		dispatch_activate(sys_timer);
-	}
-
-	SysTimer::~SysTimer()
-	{
-		// If this is called in the timer handler, the lock is recursive
-		// and we will mark for canellation without blocking.  If not,
-		// this will prevent race conditions of the parent timer being
-		// deleted while it is being handled.
-		recurse_lock_t lock(mContext->InTimer);
-
-		mContext->ParentTimer = nullptr;
-		dispatch_source_cancel(mContext->DispatchSource);
-	}
-
-	Timer::Timer()
-		: mInterval(0)
-	{
-		
-	}
-
-	Timer::~Timer()
-	{
-		stop();
-	}
-
-	void Timer::start(Milliseconds ms)
-	{
-		mInterval = ms;
-		start();
-	}
-
-	void Timer::start()
-	{
-		mSysTimer.emplace(this, mInterval, false);
-	}
-
-	void Timer::oneShot(Milliseconds ms)
-	{
-		mInterval = ms;
-		oneShot();
-	}
-
-	void Timer::oneShot()
-	{
-		mSysTimer.emplace(this, mInterval, true);
-	}
-
-	void Timer::stop()
-	{
-		mSysTimer.reset();
 	}
 
 #else

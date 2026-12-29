@@ -6,12 +6,7 @@
 
 #include "../Chrono/Duration.h"
 
-#if defined(STD_EXT_APPLE)
-#	include <dispatch/dispatch.h>
-
-#	include <atomic>
-#	include <mutex>
-#elif !defined(STD_EXT_WIN32)
+#if !defined(STD_EXT_WIN32) && !defined(STD_EXT_APPLE)
 #	include <time.h>
 #endif
 
@@ -21,12 +16,12 @@ namespace StdExt::Concurrent
 {
 	class Timer;
 
-#if defined(STD_EXT_WIN32)
+#if defined(STD_EXT_WIN32) || defined(STD_EXT_APPLE)
 
 	/**
 	 * @internal
 	 * @brief
-	 *  Wraps a system threadpool timer that lasts as long as its parent Timer.  It never
+	 *  Wraps a system timer that lasts as long as its parent Timer.  It never
 	 *  runs more than one callback of the parent at a time.
 	 */
 	class STD_EXT_EXPORT SysTimer final
@@ -55,26 +50,6 @@ namespace StdExt::Concurrent
 		SysTimer(Timer* parent, bool one_shot);
 		~SysTimer();
 	};
-#elif defined(STD_EXT_APPLE)
-	class STD_EXT_EXPORT SysTimer final
-	{
-	private:
-		struct TimerContext
-		{
-			std::recursive_mutex InTimer;
-			dispatch_source_t    DispatchSource;
-			Timer*               ParentTimer;
-		};
-
-		TimerContext* mContext;
-
-		static void handleTimer(void* ctxt);
-		static void handleDestruction(void* ctxt);
-
-	public:
-		SysTimer(Timer* timer, const Chrono::Milliseconds& ms, bool one_shot);
-		~SysTimer();
-	};
 #endif
 
 	/**
@@ -96,7 +71,7 @@ namespace StdExt::Concurrent
 		friend class TimerHelper;
 
 		Chrono::Milliseconds mInterval;
-	#if defined(STD_EXT_WIN32)
+	#if defined(STD_EXT_WIN32) || defined(STD_EXT_APPLE)
 		SysTimer mSysTimer;
 	#else
 		std::optional<SysTimer> mSysTimer;

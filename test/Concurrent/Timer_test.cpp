@@ -116,7 +116,7 @@ static void testTimerStop()
 }
 #endif
 
-#if defined(STD_EXT_WIN32)
+#if defined(STD_EXT_WIN32) || defined(STD_EXT_APPLE)
 static void testTimerWithinHandler()
 {
 	{
@@ -248,7 +248,7 @@ void testTimer()
 	testTimerStop();
 	#endif
 
-	#if defined(STD_EXT_WIN32)
+	#if defined(STD_EXT_WIN32) || defined(STD_EXT_APPLE)
 	testTimerWithinHandler();
 	#endif
 

@@ -38,8 +38,13 @@ namespace StdExt
 				"UTF-32BE" : "UTF-32LE";
 		}
 
+		// The meaning of "WCHAR_T" depends on the locale on some platforms, including macOS.
 		if constexpr ( std::same_as<ch_t, wchar_t> )
-			return "WCHAR_T";
+		{
+			return getCodeString<
+				std::conditional_t<sizeof(wchar_t) == sizeof(char16_t), char16_t, char32_t>
+			>();
+		}
 
 		return "";
 	};

@@ -1,7 +1,11 @@
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <coroutine>
+#include <memory>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include <StdExt/Concurrent/PredicatedCondition.h>
 
@@ -24,8 +28,125 @@ enum class PredEndType
 	Timeout
 };
 
+static void testPredicatedTimeouts()
+{
+	{
+		PredicatedCondition condition;
+		std::atomic<int> test_count{0};
+		PredEndType result = PredEndType::None;
+
+		std::thread waiter(
+			[&]()
+			{
+				try
+				{
+					condition.wait(
+						[&]()
+						{
+							// The first test is done by wait() itself.
+							if ( 0 == test_count++ )
+								return false;
+
+							// Outlast the timeout, so that it passes during trigger().
+							std::this_thread::sleep_for(milliseconds(1000));
+							return true;
+						},
+						[&]() { result = PredEndType::Success; },
+						Chrono::Milliseconds(500)
+					);
+				}
+				catch (const time_out&)
+				{
+					result = PredEndType::Timeout;
+				}
+			}
+		);
+
+		while ( 0 == test_count )
+			std::this_thread::yield();
+
+		condition.trigger();
+		waiter.join();
+
+		testForResult(
+			"PredicatedCondition: Wait succeeds if it times out while its predicate is being satisfied.",
+			result, PredEndType::Success
+		);
+	}
+
+	{
+		constexpr int thread_count = 8;
+		constexpr int round_count  = 50;
+
+		std::atomic<int> timeout_count{0};
+		std::atomic<int> end_count{0};
+
+		for (int round = 0; round < round_count; ++round)
+		{
+			std::vector<std::thread> waiters;
+			auto condition = std::make_unique<PredicatedCondition>();
+			std::atomic<int> waiting_count{0};
+
+			// Destroying the condition near the timeout must not affect waits that time out.
+			for (int i = 0; i < thread_count; ++i)
+			{
+				waiters.emplace_back(
+					[&, target = condition.get()]()
+					{
+						bool counted = false;
+
+						try
+						{
+							target->wait(
+								[&]()
+								{
+									if ( !std::exchange(counted, true) )
+										++waiting_count;
+
+									return false;
+								},
+								Chrono::Milliseconds(5)
+							);
+						}
+						catch (const time_out&)
+						{
+							++timeout_count;
+							++end_count;
+						}
+						catch (const object_destroyed&)
+						{
+							++end_count;
+						}
+					}
+				);
+			}
+
+			while ( waiting_count < thread_count )
+				std::this_thread::yield();
+
+			std::this_thread::sleep_for(milliseconds(round % 2 ? 5 : 20));
+			condition.reset();
+
+			for (auto& waiter : waiters)
+				waiter.join();
+		}
+
+		testForResult<int>(
+			"PredicatedCondition: Simultaneous timeouts and destruction end every wait.",
+			thread_count * round_count, end_count.load()
+		);
+
+		testByCheck(
+			"PredicatedCondition: Waits time out when never triggered.",
+			[&]() { return timeout_count > 0; }
+		);
+	}
+}
+
 void testPredicated()
 {
+	testPredicatedTimeouts();
+
 	std::array<PredEndType, 5> wait_results;
 	wait_results.fill(PredEndType::None);
 

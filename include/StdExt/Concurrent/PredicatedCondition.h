@@ -4,12 +4,17 @@
 #include "../Concepts.h"
 
 #include "Utility.h"
-#include "Timer.h"
 
+#include "../Callable.h"
+#include "../Chrono/Duration.h"
 #include "../Collections/Vector.h"
+#include "../Exceptions.h"
+#include "../Utility.h"
 
-#include <latch>
+#include <chrono>
+#include <condition_variable>
 #include <limits>
+#include <mutex>
 #include <semaphore>
 
 namespace StdExt::Concurrent
@@ -95,7 +100,8 @@ namespace StdExt::Concurrent
 		{
 			/**
 			 * @brief
-			 *  Precondition has not been met and the item has not timed out.
+			 *  Precondition has not been met.  Records that time out are removed from the
+			 *  queue while in this state.
 			 */
 			Waiting,
 
@@ -104,12 +110,6 @@ namespace StdExt::Concurrent
 			 *  Precondition has been met and the item is waiting to execute.
 			 */
 			Active,
-
-			/**
-			 * @brief
-			 *  A timeout period for the wait has passed.
-			 */
-			Timeout,
 
 			/**
 			 * @brief
@@ -152,9 +152,22 @@ namespace StdExt::Concurrent
 			WaitRecord* next_to_wake = nullptr;
 
 			/**
-			 * Current state of the waiting block.
+			 * Current state of the waiting block.  Protected by mQueueMutex.
 			 */
 			WaitState wait_state = WaitState::Waiting;
+
+			/**
+			 * @brief
+			 *  True once the waiting thread has been given the semaphore and can continue.
+			 *  Protected by mQueueMutex.
+			 */
+			bool woken = false;
+
+			/**
+			 * @brief
+			 *  Notified when woken is set.
+			 */
+			std::condition_variable wake_signal;
 
 			/**
 			 * @brief
@@ -181,12 +194,6 @@ namespace StdExt::Concurrent
 			 */
 			CallablePtr<void()> action;
 
-			/**
-			 * @brief
-			 *  Performs logic needed to wake a waiting thread.  Must be non-null.
-			 */
-			CallablePtr<void()> wakeup;
-
 			bool checkPredicate()
 			{
 				return (predicate_satisfied || (predicate_satisfied = testPredicate()));
@@ -194,9 +201,28 @@ namespace StdExt::Concurrent
 		};
 
 		Collections::Vector<WaitRecord*, 4, false> mWaitQueue;
+
+		/**
+		 * @brief
+		 *  Isolates predicates, actions, and triggers.  It is passed between threads as they
+		 *  are woken.
+		 */
 		mutable std::binary_semaphore mSemaphore{1};
+
+		/**
+		 * @brief
+		 *  Protects mWaitQueue and the wake state of its records.  This allows a wait to time out
+		 *  without the semaphore, which may be held by a thread that is about to wake it.  If both
+		 *  are needed, the semaphore must be acquired first.
+		 */
+		std::mutex mQueueMutex;
+
 		bool mDestroy{false};
 
+		/**
+		 * @brief
+		 *  Removes a record from the wait queue.  mQueueMutex must be held.
+		 */
 		bool removeFromWait(WaitRecord* record)
 		{
 			size_t index = record->wait_index;
@@ -222,12 +248,30 @@ namespace StdExt::Concurrent
 
 		/**
 		 * @brief
+		 *  Gives the semaphore to the thread of a record from makeWakeChain(), and wakes it.
+		 */
+		void wake(WaitRecord* record, SemLock&& lock)
+		{
+			// Notified with the mutex held, since the record is destroyed by the waking thread.
+			std::lock_guard queue_lock(mQueueMutex);
+
+			record->lock  = std::move(lock);
+			record->woken = true;
+			record->wake_signal.notify_one();
+		}
+
+		/**
+		 * @brief
 		 *  Tests the conditions of waiting threads, and makes en execution linked list in the
 		 *  wait structures so they can wake and execute their thread sensitive code in the calling
-		 *  context without contention.
+		 *  context without contention.  The semaphore must be held.
 		 */
 		WaitRecord* makeWakeChain(size_t max_wake_count = WAKE_MAX)
 		{
+			// Prevents waits from timing out while their predicates are tested, since a predicate
+			// can have side effects that are lost if its wait does not succeed.
+			std::lock_guard queue_lock(mQueueMutex);
+
 			WaitRecord* first_to_wake = nullptr;
 			WaitRecord* last_to_wake  = nullptr;
 			size_t wake_count = 0;
@@ -300,10 +344,7 @@ namespace StdExt::Concurrent
 			WaitRecord* record = makeWakeChain(max_wake_count);
 
 			if ( record )
-			{
-				record->lock = std::move(lock);
-				record->wakeup();
-			}
+				wake(record, std::move(lock));
 		}
 
 		/**
@@ -378,60 +419,52 @@ namespace StdExt::Concurrent
 			}
 
 			WaitRecord record;
-			std::latch continue_signal{2};
-
-			CallableTimer timer(
-				[&]()
-				{
-					SemLock lock(mSemaphore);
-
-					if (record.wait_state != WaitState::Waiting)
-						return;
-					
-					removeFromWait(&record);
-					record.wait_state = WaitState::Timeout;
-					continue_signal.count_down();
-				}
-			);
-
-			auto wakeup = [&]()
-			{
-				timer.stop();
-				continue_signal.count_down();
-			};
-
 			record.testPredicate = predicate;
 			record.action = action;
-			record.wakeup = &wakeup;
+
+			std::unique_lock queue_lock(mQueueMutex);
 
 			mWaitQueue.emplace_back(&record);
 			record.wait_index = mWaitQueue.size() - 1;
 
+			lock.unlock();
+
+			auto is_woken = [&]() { return record.woken; };
+
+			if ( timeout.count() > 0.0 )
+			{
+				auto deadline = std::chrono::steady_clock::now() +
+					std::chrono::duration_cast<std::chrono::steady_clock::duration>(timeout);
+
+				bool woken = record.wake_signal.wait_until(queue_lock, deadline, is_woken);
+
+				// If the record is no longer waiting, it is about to be woken.
+				if ( !woken && WaitState::Waiting == record.wait_state )
+				{
+					removeFromWait(&record);
+					throw time_out("PredicatedCondition timed out.");
+				}
+			}
+
+			record.wake_signal.wait(queue_lock, is_woken);
+			queue_lock.unlock();
+
+			// This thread now holds the semaphore through record.lock.
 			auto on_exit = finalBlock(
 				[&]()
 				{
-					removeFromWait(&record);
-
-					if ( record.next_to_wake)
 					{
-						record.next_to_wake->lock = std::move(record.lock);
-						record.next_to_wake->wakeup();
+						std::lock_guard remove_lock(mQueueMutex);
+						removeFromWait(&record);
 					}
+
+					if ( record.next_to_wake )
+						wake(record.next_to_wake, std::move(record.lock));
 				}
 			);
 
-			lock.unlock();
-
-			if ( timeout.count() > 0.0 )
-				timer.oneShot(timeout);
-			
-			continue_signal.arrive_and_wait();
-
 			if ( WaitState::Destroyed == record.wait_state )
 				throw object_destroyed("PredicatedCondition destroyed while waiting.");
-
-			if (WaitState::Timeout == record.wait_state)
-				throw time_out("PredicatedCondition timed out.");
 
 			if (record.action)
 				record.action();
@@ -455,10 +488,7 @@ namespace StdExt::Concurrent
 			auto next_to_wake = makeWakeChain();
 
 			if ( next_to_wake )
-			{
-				next_to_wake->lock = std::move(lock);
-				next_to_wake->wakeup();
-			}
+				wake(next_to_wake, std::move(lock));
 
 			lock.acquire(mSemaphore);
 		}
