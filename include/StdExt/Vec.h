@@ -11,18 +11,14 @@
 #include "Serialize/Text/Text.h"
 #include "Serialize/XML/XML.h"
 
-#ifndef STD_EXT_APPLE
-#	ifndef __SSE__
-#		define __SSE__
-#	endif
-
-#	ifndef __MMX__
-#		define __MMX__
-#	endif
-
+// SSE is used when the compiler targets it: GCC and Clang define __SSE__, and MSVC targets
+// it on x64 and when _M_IX86_FP is at least 1 on 32-bit x86.  ARM and other targets use the
+// generic implementations.
+#if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 1)
 #	include <xmmintrin.h>
-#	include <assert.h>
-#else
+#endif
+
+#ifdef STD_EXT_APPLE
 #	include <simd/simd.h>
 #endif
 
@@ -811,7 +807,7 @@ namespace StdExt
 		}
 	};
 
-#ifndef STD_EXT_APPLE
+#if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 1)
 	template<>
 	class Vec4<float32_t>
 	{
@@ -1014,6 +1010,18 @@ namespace StdExt
 			return mValues;
 		}
 	};
+
+	/**
+	 * @brief
+	 *  SSE implementation of shuffle() for Vec4<float32_t>.  It is chosen over the generic
+	 *  shuffle() because it is more specialized.
+	 */
+	template<uint32_t A0, uint32_t A1, uint32_t B0, uint32_t B1>
+	static Vec4<float32_t> shuffle(const Vec4<float32_t>& A, const Vec4<float32_t>& B)
+	{
+		constexpr uint32_t mask = ((B1<<6) | (B0<<4) | (A1<<2) | A0);
+		return _mm_shuffle_ps(A.nativeVec4(), B.nativeVec4(), mask);
+	}
 #endif
 
 #if 0
@@ -1231,7 +1239,7 @@ namespace StdExt
 			return mValues;
 		}
 	};
-#endif // !STD_EXT_APPLE
+#endif // 0
 
 	/**
 	 * @brief
@@ -1259,15 +1267,7 @@ namespace StdExt
 	template<uint32_t A0, uint32_t A1, uint32_t B0, uint32_t B1, VecType num_t>
 	static Vec4<num_t> shuffle(const Vec4<num_t>& A, const Vec4<num_t>& B)
 	{
-		if constexpr ( std::same_as<float32_t, num_t> && !Platform::Compiler::isApple )
-		{
-			constexpr uint32_t mask = ((B1<<6) | (B0<<4) | (A1<<2) | A0);
-			return _mm_shuffle_ps(A.nativeVec4(), B.nativeVec4(), mask);
-		}
-		else
-		{
-			return Vec4<num_t>(A[A0], A[A1], B[B0], B[B1]);
-		}
+		return Vec4<num_t>(A[A0], A[A1], B[B0], B[B1]);
 	}
 
 	namespace Serialize::Binary
