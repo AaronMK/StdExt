@@ -1,3 +1,6 @@
+// Included first to verify that the header is self-contained.
+#include <StdExt/Const/String.h>
+
 #include <StdExt/String.h>
 
 using namespace StdExt;

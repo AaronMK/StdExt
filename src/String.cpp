@@ -213,6 +213,10 @@ namespace StdExt
 			if (std::codecvt_base::noconv == result)
 				throw std::runtime_error("This facet is non-converting, no output written.");
 
+			// No progress means the input ends with an incomplete character.
+			if (std::codecvt_base::partial == result && from_next == from && to_next == to)
+				throw std::runtime_error("Input ends with an incomplete character.");
+
 			cvt_parts.emplace_back(to, std::distance(to, to_next));
 			from = from_next;
 		}
@@ -223,6 +227,30 @@ namespace StdExt
 			)
 		);
 	}
+
+#ifndef USE_ICONV
+	/**
+	 * @brief
+	 *  The unicode character type with the same size and encoding as wchar_t.
+	 */
+	using wide_equiv_t = std::conditional_t<
+		sizeof(wchar_t) == sizeof(char16_t), char16_t, char32_t
+	>;
+
+	/**
+	 * @brief
+	 *  Copies code units between wchar_t and wide_equiv_t strings without transcoding.
+	 */
+	template<Character to_t, Character from_t>
+		requires (sizeof(to_t) == sizeof(from_t))
+	static StringBase<to_t> copyCodeUnits(const StringBase<from_t>& str)
+	{
+		auto view = str.view();
+		std::vector<to_t> units(view.begin(), view.end());
+
+		return StringBase<to_t>(units.data(), units.size());
+	}
+#endif
 
 	template<>
 	StringBase<char> convertString<char>(const StringBase<char>& str)
@@ -293,7 +321,13 @@ namespace StdExt
 	template<>
 	StringBase<char> convertString<char>(const StringBase<wchar_t>& str)
 	{
+		#ifdef USE_ICONV
 		return convert<char>(str);
+		#else
+		return convertString<char>(
+			copyCodeUnits<wide_equiv_t>(str)
+		);
+		#endif
 	}
 
 	template<>
@@ -328,12 +362,12 @@ namespace StdExt
 
 	template<>
 	StringBase<char8_t> convertString<char8_t>(const StringBase<wchar_t>& str)
-	{	
+	{
 		#ifdef USE_ICONV
 		return iconvert<char8_t>(str);
 		#else
 		return convertString<char8_t>(
-			convertString<char>(str)
+			copyCodeUnits<wide_equiv_t>(str)
 		);
 		#endif
 	}
@@ -375,7 +409,7 @@ namespace StdExt
 		return iconvert<char16_t>(str);
 		#else
 		return convertString<char16_t>(
-			convertString<char>(str)
+			copyCodeUnits<wide_equiv_t>(str)
 		);
 		#endif
 	}
@@ -470,7 +504,7 @@ namespace StdExt
 		return iconvert<char32_t>(str);
 		#else
 		return convertString<char32_t>(
-			convertString<char>(str)
+			copyCodeUnits<wide_equiv_t>(str)
 		);
 		#endif
 	}
@@ -478,7 +512,13 @@ namespace StdExt
 	template<>
 	StringBase<wchar_t> convertString<wchar_t>(const StringBase<char>& str)
 	{
+		#ifdef USE_ICONV
 		return convert<wchar_t>(str);
+		#else
+		return copyCodeUnits<wchar_t>(
+			convertString<wide_equiv_t>(str)
+		);
+		#endif
 	}
 
 	template<>
@@ -487,8 +527,8 @@ namespace StdExt
 		#ifdef USE_ICONV
 		return iconvert<wchar_t>(str);
 		#else
-		return convertString<wchar_t>(
-			convertString<char32_t>(str)
+		return copyCodeUnits<wchar_t>(
+			convertString<wide_equiv_t>(str)
 		);
 		#endif
 	}
@@ -499,8 +539,8 @@ namespace StdExt
 		#ifdef USE_ICONV
 		return iconvert<wchar_t>(str);
 		#else
-		return convertString<wchar_t>(
-			convertString<char32_t>(str)
+		return copyCodeUnits<wchar_t>(
+			convertString<wide_equiv_t>(str)
 		);
 		#endif
 	}
@@ -511,8 +551,8 @@ namespace StdExt
 		#ifdef USE_ICONV
 		return iconvert<wchar_t>(str);
 		#else
-		return convert<wchar_t>(
-			convertString<char>(str)
+		return copyCodeUnits<wchar_t>(
+			convertString<wide_equiv_t>(str)
 		);
 		#endif
 	}

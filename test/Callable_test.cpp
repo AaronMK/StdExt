@@ -303,8 +303,40 @@ public:
 	}
 };
 
+namespace BoundFunctionSelection
+{
+	static int freeFunc(int val) { return val + 1; }
+
+	struct Target
+	{
+		int mBase;
+		int memberFunc(int val) { return mBase + val; }
+	};
+
+	template<auto func>
+	concept Bindable = requires { sizeof(Detail::BoundFunction<func>); };
+
+	// Each kind of function selects its own specialization, and other values are rejected.
+	static_assert( std::is_default_constructible_v<Detail::BoundFunction<&freeFunc>> );
+	static_assert( !std::is_default_constructible_v<Detail::BoundFunction<&Target::memberFunc>> );
+	static_assert( std::is_constructible_v<Detail::BoundFunction<&Target::memberFunc>, Target*> );
+	static_assert( !Bindable<5> );
+}
+
 void testCallable()
 {
+	{
+		using namespace BoundFunctionSelection;
+
+		Target target{10};
+
+		CallablePtr<int(int)> free_ptr   = bind<&freeFunc>();
+		CallablePtr<int(int)> member_ptr = bind<&Target::memberFunc>(&target);
+
+		Test::testForResult<int>("Bound free function converts to CallablePtr.", 6, free_ptr(5));
+		Test::testForResult<int>("Bound member function converts to CallablePtr.", 15, member_ptr(5));
+	}
+
 	DerivedClass derived_object;
 	BaseClass* base_pointer = &derived_object;
 

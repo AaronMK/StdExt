@@ -493,6 +493,8 @@ namespace StdExt
 		template<StaticFunctionPointer ptr_t>
 		BoundFunctionPointer(ptr_t ptr) -> BoundFunctionPointer<ptr_t>;
 
+		// The constraints are requires clauses, rather than constrained auto parameters,
+		// because MSVC 14.52 rejects partial specializations of the latter (C2753).
 		/**
 		 * @internal
 		 * @brief
@@ -500,11 +502,12 @@ namespace StdExt
 		 *  the type, so an instance holds at most the target object of a member function, and
 		 *  converts to a CallablePtr of any compatible signature that calls the function directly.
 		 *
-		 * @tparam ptr_t
+		 * @tparam func
 		 *  The bound static, free, or non-static member function.
 		 */
-		template<FunctionPointer auto ptr_t>
-		class BoundFunction;
+		template<auto func>
+			requires FunctionPointer<decltype(func)>
+		struct BoundFunction;
 
 		/**
 		 * @internal
@@ -512,7 +515,8 @@ namespace StdExt
 		 *  BoundFunction for a non-static member function, holding the target object on
 		 *  which <i>mem_func</i> is called.
 		 */
-		template<MemberFunctionPointer auto mem_func>
+		template<auto mem_func>
+			requires MemberFunctionPointer<decltype(mem_func)>
 		struct BoundFunction<mem_func>
 		{
 			using traits   = Function<mem_func>;
@@ -554,7 +558,8 @@ namespace StdExt
 		 * @brief
 		 *  BoundFunction for a static or free function.  It holds no state.
 		 */
-		template<StaticFunctionPointer auto static_func>
+		template<auto static_func>
+			requires StaticFunctionPointer<decltype(static_func)>
 		struct BoundFunction<static_func>
 		{
 			using traits               = Function<static_func>;

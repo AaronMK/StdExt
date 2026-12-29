@@ -52,8 +52,78 @@ static auto testConversion(const StringBase<in_t>& input)
 	);
 }
 
+/**
+ * Checks conversions against exact wide values in each direction.  Round trips
+ * alone can not detect corruption that is undone by the reverse conversion.
+ */
+template<Character other_t>
+static void testWideConversion(
+	const string& title, const StringBase<wchar_t>& wide, const StringBase<other_t>& other)
+{
+	Test::testByCheck(
+		title + ": wchar_t to " + charName<other_t>() + " gives exact value.",
+		[&]() { return convertString<other_t>(wide) == other; }
+	);
+
+	Test::testByCheck(
+		title + ": " + charName<other_t>() + " to wchar_t gives exact value.",
+		[&]() { return convertString<wchar_t>(other) == wide; }
+	);
+}
+
+static void testWideConversions()
+{
+	using WString = StringBase<wchar_t>;
+
+	auto testAll = [](const string& title, const wchar_t* wide,
+		const char8_t* utf8, const char16_t* utf16, const char32_t* utf32)
+	{
+		testWideConversion<char8_t>(title, WString(wide), StringBase<char8_t>(utf8));
+		testWideConversion<char16_t>(title, WString(wide), StringBase<char16_t>(utf16));
+		testWideConversion<char32_t>(title, WString(wide), StringBase<char32_t>(utf32));
+	};
+
+	testAll("Empty", L"", u8"", u"", U"");
+	testAll("ASCII", L"abc", u8"abc", u"abc", U"abc");
+	testAll("Latin", L"\u00e9", u8"\u00e9", u"\u00e9", U"\u00e9");
+	testAll("Euro", L"\u20ac", u8"\u20ac", u"\u20ac", U"\u20ac");
+	testAll("Outside BMP", L"a\U0001F600b", u8"a\U0001F600b", u"a\U0001F600b", U"a\U0001F600b");
+
+	// Longer than the internal conversion buffer, with surrogate pairs
+	// falling on both odd and even offsets.
+	wstring long_wide(L"x");
+	u8string long_utf8(u8"x");
+	u16string long_utf16(u"x");
+	u32string long_utf32(U"x");
+
+	for (int i = 0; i < 200; ++i)
+	{
+		long_wide  += L"\U0001F600\u20ac";
+		long_utf8  += u8"\U0001F600\u20ac";
+		long_utf16 += u"\U0001F600\u20ac";
+		long_utf32 += U"\U0001F600\u20ac";
+	}
+
+	testAll("Long", long_wide.c_str(), long_utf8.c_str(), long_utf16.c_str(), long_utf32.c_str());
+
+	#ifdef _WIN32
+	testWideConversion<char>("ASCII", WString(L"abc"), StringBase<char>("abc"));
+	// The Windows runtime always uses UTF-8 for char in <cuchar> functions.
+	testWideConversion<char>("Euro", WString(L"\u20ac"), StringBase<char>("\xE2\x82\xAC"));
+
+	const wchar_t lone_surrogate[] = { L'a', static_cast<wchar_t>(0xD83D), 0 };
+
+	Test::testForException<std::runtime_error>(
+		"Wide string ending in half of a surrogate pair throws.",
+		[&]() { convertString<char8_t>(WString(lone_surrogate)); }
+	);
+	#endif
+}
+
 void testString()
 {
+	testWideConversions();
+
 	String CharString = String::literal(u8"ABCDEFGHIJKLMNOPQRSTUVWXYZ");
 
 	constexpr const char8_t* LongString = u8"ABCDEFGHIJKLMNOPQRSTUVWXYZ";
