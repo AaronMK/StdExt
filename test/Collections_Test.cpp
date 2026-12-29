@@ -14,7 +14,54 @@ using namespace StdExt::Collections;
 #include <array>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <type_traits>
+
+namespace
+{
+	/**
+	 * Counts live instances and throws from the construction that would make
+	 * throwOnConstruction instances, to test that a SharedArray constructor which
+	 * throws destroys what it constructed.
+	 */
+	struct ThrowingCounter
+	{
+		static inline int live = 0;
+		static inline int constructions = 0;
+		static inline int throwOnConstruction = 0;
+
+		static void reset(int throw_on)
+		{
+			live = 0;
+			constructions = 0;
+			throwOnConstruction = throw_on;
+		}
+
+		static void construct()
+		{
+			if ( ++constructions == throwOnConstruction )
+				throw std::runtime_error("ThrowingCounter construction failure.");
+
+			++live;
+		}
+
+		ThrowingCounter() { construct(); }
+		ThrowingCounter(int) { construct(); }
+		ThrowingCounter(const ThrowingCounter&) { construct(); }
+		~ThrowingCounter() { --live; }
+	};
+
+	/**
+	 * ThrowingCounter that cannot be copied, so SharedArray constructs each element
+	 * from the passed arguments.
+	 */
+	struct ThrowingNoCopy : ThrowingCounter
+	{
+		ThrowingNoCopy(int value) : ThrowingCounter(value) {}
+		ThrowingNoCopy(const ThrowingNoCopy&) = delete;
+	};
+}
 
 void testCollections()
 {
@@ -531,6 +578,53 @@ void testCollections()
 		testForResult<const char8_t*>(
 			"Copy constructor used to create elements after the first element.",
 			shared_string_array[0].data(), shared_string_array[3].data()
+		);
+
+		testByCheck(
+			"A null SharedArray has a null data() and an empty span().",
+			[]()
+			{
+				SharedArray<int> null_array;
+				const SharedArray<int>& const_null_array = null_array;
+
+				return
+					nullptr == null_array.data() && nullptr == const_null_array.data() &&
+					null_array.span().empty() && 0 == null_array.size();
+			}
+		);
+
+		static_assert( std::is_nothrow_move_constructible_v<SharedArray<String>> );
+		static_assert( std::is_nothrow_move_assignable_v<SharedArray<String>> );
+
+		ThrowingCounter::reset(3);
+		testForException<std::runtime_error>(
+			"SharedArray default construction that throws propagates the exception.",
+			[]() { SharedArray<ThrowingCounter> elements(4); }
+		);
+		testForResult<int>(
+			"SharedArray default construction that throws destroys the constructed elements.",
+			0, ThrowingCounter::live
+		);
+
+		// The value the elements are copied from is the first construction.
+		ThrowingCounter::reset(3);
+		testForException<std::runtime_error>(
+			"SharedArray copy construction of elements that throws propagates the exception.",
+			[]() { SharedArray<ThrowingCounter> elements(4, 1); }
+		);
+		testForResult<int>(
+			"SharedArray copy construction of elements that throws destroys what was constructed.",
+			0, ThrowingCounter::live
+		);
+
+		ThrowingCounter::reset(3);
+		testForException<std::runtime_error>(
+			"SharedArray construction of non-copyable elements that throws propagates the exception.",
+			[]() { SharedArray<ThrowingNoCopy> elements(4, 1); }
+		);
+		testForResult<int>(
+			"SharedArray construction of non-copyable elements that throws destroys the constructed elements.",
+			0, ThrowingCounter::live
 		);
 	}
 #	pragma endregion

@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstddef>
 #include <memory>
+#include <new>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -106,44 +107,70 @@ namespace StdExt::Collections
 					offset + sizeof(T) * count, alignof(ControlBlock)
 				);
 
-				mControlBlock = new (allocation)ControlBlock;
-				mControlBlock->size = count;
+				if (nullptr == allocation)
+					throw std::bad_alloc();
+
+				ControlBlock* block = new (allocation)ControlBlock;
+				block->size = count;
 
 				#if defined(STD_EXT_DEBUG)
-					mControlBlock->view = block_view_t(
-						access_as<T*>(&mControlBlock->allocStart),
-						mControlBlock->size
+					block->view = block_view_t(
+						access_as<T*>(&block->allocStart),
+						block->size
 					);
 				#endif
 
-				T* elements = data();
+				T* elements = access_as<T*>(&block->allocStart);
 
-				if constexpr ( sizeof...(args_t) == 0 )
+				// If an element's construction throws, the std::uninitialized_* algorithms and
+				// the loop below destroy the elements already constructed, and the catch frees
+				// the allocation.  The array is not taken on until every element exists.
+				try
 				{
-					// Trivially default constructible elements are left uninitialized.
-					if constexpr ( std::is_trivially_default_constructible_v<T> )
-						std::uninitialized_default_construct_n(elements, count);
+					if constexpr ( sizeof...(args_t) == 0 )
+					{
+						// Trivially default constructible elements are left uninitialized.
+						if constexpr ( std::is_trivially_default_constructible_v<T> )
+							std::uninitialized_default_construct_n(elements, count);
+						else
+							std::uninitialized_value_construct_n(elements, count);
+					}
+					else if constexpr ( CopyConstructible<T> )
+					{
+						std::uninitialized_fill_n(elements, count, T(std::forward<args_t>(arguments)...));
+					}
 					else
-						std::uninitialized_value_construct_n(elements, count);
+					{
+						size_t constructed = 0;
+
+						try
+						{
+							for (; constructed < count; ++constructed)
+								std::construct_at(elements + constructed, arguments...);
+						}
+						catch (...)
+						{
+							std::destroy_n(elements, constructed);
+							throw;
+						}
+					}
 				}
-				else if constexpr ( CopyConstructible<T> )
+				catch (...)
 				{
-					std::uninitialized_fill_n(elements, count, T(std::forward<args_t>(arguments)...));
+					free_aligned(allocation);
+					throw;
 				}
-				else
-				{
-					for (size_t i = 0; i < count; ++i)
-						std::construct_at(elements + i, arguments...);
-				}
+
+				mControlBlock = block;
 			}
 		}
 
-		SharedArray(const SharedArray& other)
+		SharedArray(const SharedArray& other) noexcept
 		{
 			mControlBlock = incrementBlock(other.mControlBlock);
 		}
 
-		SharedArray(SharedArray&& other)
+		SharedArray(SharedArray&& other) noexcept
 		{
 			mControlBlock = std::exchange(other.mControlBlock, nullptr);
 		}
@@ -190,14 +217,22 @@ namespace StdExt::Collections
 				std::span<T>();
 		}
 
+		/**
+		 * @brief
+		 *  Pointer to the first element, or nullptr for a null array.
+		 */
 		T* data()
 		{
-			return access_as<T*>(&mControlBlock->allocStart);
+			return (mControlBlock) ? access_as<T*>(&mControlBlock->allocStart) : nullptr;
 		}
 
+		/**
+		 * @brief
+		 *  Pointer to the first element, or nullptr for a null array.
+		 */
 		const T* data() const
 		{
-			return access_as<const T*>(&mControlBlock->allocStart);
+			return (mControlBlock) ? access_as<const T*>(&mControlBlock->allocStart) : nullptr;
 		}
 
 		std::span<const T> span() const
@@ -212,12 +247,13 @@ namespace StdExt::Collections
 
 		T& operator[](size_t index)
 		{
-			assert(mControlBlock && mControlBlock->size > 0);
+			assert(index < size());
 			return access_as<T*>(&mControlBlock->allocStart)[index];
 		}
 
 		const T& operator[](size_t index) const
 		{
+			assert(index < size());
 			return access_as<const T*>(&mControlBlock->allocStart)[index];
 		}
 
