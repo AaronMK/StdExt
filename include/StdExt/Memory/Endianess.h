@@ -34,7 +34,7 @@ namespace StdExt
 	concept EndianSwappable =
 		Arithmetic<T> || Character<T> || Enumeration<T> || std::same_as<T, bool>;
 
-	namespace detail
+	namespace Detail
 	{
 		/**
 		 * @brief
@@ -110,16 +110,16 @@ namespace StdExt
 		if constexpr ( sizeof(T) == 1 )
 			return value;
 		else if constexpr ( sizeof(T) == 2 )
-			return std::bit_cast<T>( detail::byteswap(std::bit_cast<uint16_t>(value)) );
+			return std::bit_cast<T>( Detail::byteswap(std::bit_cast<uint16_t>(value)) );
 		else if constexpr ( sizeof(T) == 4 )
-			return std::bit_cast<T>( detail::byteswap(std::bit_cast<uint32_t>(value)) );
+			return std::bit_cast<T>( Detail::byteswap(std::bit_cast<uint32_t>(value)) );
 		else if constexpr ( sizeof(T) == 8 )
-			return std::bit_cast<T>( detail::byteswap(std::bit_cast<uint64_t>(value)) );
+			return std::bit_cast<T>( Detail::byteswap(std::bit_cast<uint64_t>(value)) );
 		else
-			return detail::reverse_bytes(value);
+			return Detail::reverse_bytes(value);
 	}
 
-	namespace detail
+	namespace Detail
 	{
 		template<std::endian Order, EndianSwappable T>
 		constexpr T convert_endian(T value) noexcept
@@ -138,7 +138,7 @@ namespace StdExt
 	template<EndianSwappable T>
 	static constexpr T to_big_endian(T value) noexcept
 	{
-		return detail::convert_endian<std::endian::big>(value);
+		return Detail::convert_endian<std::endian::big>(value);
 	}
 
 	/**
@@ -148,7 +148,7 @@ namespace StdExt
 	template<EndianSwappable T>
 	static constexpr T to_little_endian(T value) noexcept
 	{
-		return detail::convert_endian<std::endian::little>(value);
+		return Detail::convert_endian<std::endian::little>(value);
 	}
 
 	/**
@@ -158,7 +158,7 @@ namespace StdExt
 	template<EndianSwappable T>
 	static constexpr T from_big_endian(T value) noexcept
 	{
-		return detail::convert_endian<std::endian::big>(value);
+		return Detail::convert_endian<std::endian::big>(value);
 	}
 
 	/**
@@ -168,7 +168,7 @@ namespace StdExt
 	template<EndianSwappable T>
 	static constexpr T from_little_endian(T value) noexcept
 	{
-		return detail::convert_endian<std::endian::little>(value);
+		return Detail::convert_endian<std::endian::little>(value);
 	}
 }
 

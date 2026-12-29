@@ -55,6 +55,22 @@ void testOperators()
 	static_assert(  HasPostfixDecrement<int*> );
 	static_assert( !HasPostfixDecrement<std::string> );
 
+	static_assert(  HasNegate<int32_t> );
+	static_assert(  HasNegate<const float&> );
+	static_assert( !HasNegate<uint32_t> );
+	static_assert( !HasNegate<const uint64_t&> );
+	static_assert( !HasNegate<bool> );
+	static_assert( !HasNegate<std::string> );
+
+	static_assert(  HasNot<bool> );
+	static_assert(  HasNot<int*> );
+	static_assert( !HasNot<std::string> );
+
+	static_assert(  HasBitwiseNot<uint32_t> );
+	static_assert(  HasBitwiseNot<const int64_t&> );
+	static_assert( !HasBitwiseNot<bool> );
+	static_assert( !HasBitwiseNot<float> );
+
 	// Validity is tested on operands as the call operator uses them, so these
 	// agree for a type whose operator only works on non-const objects.
 	static_assert( !HasPlusWith<NonConstPlus> );
@@ -167,6 +183,20 @@ void testOperators()
 	static_assert( !PostfixIncrement<const uint32_t&>::is_valid );
 	static_assert( !PostfixDecrement<std::string>::is_valid );
 
+	static_assert(  Negate<int32_t>::is_valid );
+	static_assert(  Negate<float>::is_valid );
+	static_assert( !Negate<uint32_t>::is_valid );
+	static_assert( !Negate<bool>::is_valid );
+	static_assert( !Negate<std::string>::is_valid );
+
+	static_assert(  Not<bool>::is_valid );
+	static_assert(  Not<int*>::is_valid );
+	static_assert( !Not<std::string>::is_valid );
+
+	static_assert(  BitwiseNot<uint32_t>::is_valid );
+	static_assert( !BitwiseNot<bool>::is_valid );
+	static_assert( !BitwiseNot<float>::is_valid );
+
 	static_assert(  ThreeWayCompare<std::string>::is_valid );
 	static_assert(  LessThan<std::string>::is_valid );
 	static_assert(  LessThanEqual<std::string>::is_valid );
@@ -213,6 +243,11 @@ void testOperators()
 	static_assert ( std::same_as<PrefixDecrement<uint64_t&>::result_type, uint64_t&> );
 	static_assert ( std::same_as<PostfixIncrement<uint64_t&>::result_type, uint64_t> );
 	static_assert ( std::same_as<PostfixDecrement<uint64_t&>::result_type, uint64_t> );
+
+	static_assert ( std::same_as<Negate<int64_t>::result_type, int64_t> );
+	static_assert ( std::same_as<Negate<const float&>::result_type, float> );
+	static_assert ( std::same_as<Not<int>::result_type, bool> );
+	static_assert ( std::same_as<BitwiseNot<uint64_t>::result_type, uint64_t> );
 
 	static_assert( std::same_as<ThreeWayCompare<std::string>::result_type, std::strong_ordering> );
 	static_assert( std::same_as<LessThan<std::string>::result_type, bool> );
@@ -277,6 +312,22 @@ void testOperators()
 	static_assert( MixBitShiftRight(8, 2) == 2);
 	static_assert( MixAnd(true, 0) == false);
 	static_assert( MixOr(false, 1) == true);
+
+	constexpr auto IntNegate        = Negate<int>();
+	constexpr auto FloatNegate      = Negate<float>();
+	constexpr auto BoolNot          = Not<bool>();
+	constexpr auto UIntBitwiseNot   = BitwiseNot<uint32_t>();
+
+	static_assert( IntNegate(5) == -5 );
+	static_assert( FloatNegate(-2.5f) == 2.5f );
+	static_assert( BoolNot(false) == true );
+	static_assert( UIntBitwiseNot(0u) == 0xFFFFFFFFu );
+
+	// Non-mutating functors take their operands as const references, so they accept
+	// lvalues and leave them unchanged.
+	const int UnaryLValue = 7;
+	Test::testForResult<int>("Negate: Accepts an lvalue operand.", IntNegate(UnaryLValue), -7);
+	Test::testForResult<int>("Negate: Leaves the operand unchanged.", UnaryLValue, 7);
 
 	constexpr auto PreInc              = PrefixIncrement<int64_t&>();
 	constexpr auto PreDec              = PrefixDecrement<int64_t&>();
@@ -352,6 +403,9 @@ void testOperators()
 	constexpr CallablePtr<uint64_t(int64_t&, const int32_t&)> AssignPlusCallPtr = AssignPlusInt;
 	Test::testForResult<uint64_t>( "Assign Operator Conversion to CallablePtr", AssignPlusCallPtr(IntDecSrc, 2), 8);
 	Test::testForResult<uint64_t>( "Assign Operator Conversion to CallablePtr modifies value as expected.", IntDecSrc, 8);
+
+	constexpr CallablePtr<int64_t(int32_t)> NegateCallPtr = Negate<int32_t>();
+	static_assert( NegateCallPtr(4) == -4 );
 
 	#pragma endregion
 }
