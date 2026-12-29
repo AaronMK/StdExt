@@ -4,6 +4,7 @@
 #include <StdExt/Concepts.h>
 #include <StdExt/Compare.h>
 
+#include <atomic>
 #include <string>
 #include <sstream>
 #include <iostream>
@@ -37,8 +38,16 @@ namespace StdExt::Test
 		}
 	};
 
+	/**
+	 * @brief
+	 *  The number of tests that have failed so far in this process.
+	 */
+	inline std::atomic<size_t> failure_count = 0;
+
 	static void raiseTestFail(const std::string& title, const std::string& message)
 	{
+		++failure_count;
+
 		std::cerr << "-- TEST FAILURE - " << title << " --\n" <<
 		             message << "\n" << std::endl;
 		

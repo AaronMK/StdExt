@@ -3,6 +3,7 @@
 
 #include <StdExt/Memory/Alignment.h>
 #include <StdExt/Memory/BitMask.h>
+#include <StdExt/Memory/Casting.h>
 #include <StdExt/Memory/Endianess.h>
 #include <StdExt/Memory/SharedData.h>
 
@@ -15,6 +16,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <typeinfo>
 
 using namespace std;
 using namespace StdExt;
@@ -25,8 +27,146 @@ class alignas(32) HighAlign
 	char mData[32];
 };
 
+namespace
+{
+	struct CastBase
+	{
+		virtual ~CastBase() = default;
+		int value = 0;
+	};
+
+	struct CastLeft : public CastBase {};
+	struct CastRight : public CastBase {};
+
+	/**
+	 * Has two CastBase subobjects, so CastBase is an ambiguous base class.
+	 */
+	struct CastDiamond : public CastLeft, public CastRight {};
+
+	struct CastDeepLeft : public CastDiamond {};
+	struct CastDeepRight : public CastDiamond {};
+	struct CastDeep : public CastDeepLeft, public CastDeepRight {};
+
+	struct CastVirtual : public virtual CastBase {};
+
+	struct CastPrivate : private CastBase {};
+
+	struct CastPlainBase { int a = 1; };
+	struct CastPlainOther { int b = 2; };
+	struct CastPlain : public CastPlainOther, public CastPlainBase {};
+
+	template<typename out_t, typename in_t, typename... via_t>
+	concept CanCastPointer = requires (in_t ptr) { cast_pointer<out_t, via_t...>(ptr); };
+}
+
+static void testCastPointer()
+{
+	static_assert(  CanCastPointer<CastBase*, CastLeft*> );
+	static_assert(  CanCastPointer<CastLeft*, CastBase*> );
+	static_assert( !CanCastPointer<CastBase*, CastDiamond*> );
+	static_assert(  CanCastPointer<CastBase*, CastDiamond*, CastLeft> );
+	static_assert( !CanCastPointer<CastBase*, CastDeep*, CastLeft> );
+	static_assert(  CanCastPointer<CastBase*, CastDeep*, CastDeepRight, CastLeft> );
+	static_assert( !CanCastPointer<CastBase*, CastPrivate*> );
+	static_assert( !CanCastPointer<CastBase*, CastDiamond*, CastLeft*> );
+	static_assert( !CanCastPointer<CastBase*, const CastDiamond*, CastLeft> );
+	static_assert(  CanCastPointer<const CastBase*, const CastDiamond*, CastLeft> );
+	static_assert( !CanCastPointer<int*, float*> );
+	static_assert( !CanCastPointer<int, int*> );
+
+	CastDiamond diamond;
+	CastBase* left  = static_cast<CastLeft*>(&diamond);
+	CastBase* right = static_cast<CastRight*>(&diamond);
+
+	testForResult<CastBase*>(
+		"cast_pointer() to an ambiguous base through the first path.",
+		left, cast_pointer<CastBase*, CastLeft>(&diamond)
+	);
+
+	testForResult<CastBase*>(
+		"cast_pointer() to an ambiguous base through the second path.",
+		right, cast_pointer<CastBase*, CastRight>(&diamond)
+	);
+
+	testForResult<CastDiamond*>(
+		"cast_pointer() from an ambiguous base through a path.",
+		&diamond, cast_pointer<CastDiamond*, CastRight>(right)
+	);
+
+	const CastDiamond* const_diamond = &diamond;
+
+	testForResult<const CastBase*>(
+		"cast_pointer() through a path from a const pointer.",
+		right, cast_pointer<const CastBase*, CastRight>(const_diamond)
+	);
+
+	CastDeep deep;
+
+	testForResult<CastBase*>(
+		"cast_pointer() through a path of more than one class.",
+		static_cast<CastRight*>(static_cast<CastDeepRight*>(&deep)),
+		cast_pointer<CastBase*, CastDeepRight, CastRight>(&deep)
+	);
+
+	testForResult<CastRight*>(
+		"cast_pointer() to a derived class without a path.",
+		&diamond, cast_pointer<CastRight*>(right)
+	);
+
+	testForResult<CastRight*>(
+		"cast_pointer() to a sibling class.",
+		&diamond, cast_pointer<CastRight*>(static_cast<CastLeft*>(&diamond))
+	);
+
+	CastVirtual virtual_item;
+
+	testForResult<CastVirtual*>(
+		"cast_pointer() from a virtual base class.",
+		&virtual_item, cast_pointer<CastVirtual*>(static_cast<CastBase*>(&virtual_item))
+	);
+
+	CastPlain plain;
+
+	testForResult<CastPlain*>(
+		"cast_pointer() from a non-polymorphic base at a nonzero offset.",
+		&plain, cast_pointer<CastPlain*>(static_cast<CastPlainBase*>(&plain))
+	);
+
+	testForResult<CastBase*>(
+		"cast_pointer() of a null pointer through a path.",
+		nullptr, cast_pointer<CastBase*, CastRight>(static_cast<CastDiamond*>(nullptr))
+	);
+
+	testForResult<CastDiamond*>(
+		"cast_pointer() of a null pointer to a derived class.",
+		nullptr, cast_pointer<CastDiamond*, CastRight>(static_cast<CastBase*>(nullptr))
+	);
+
+	CastLeft left_only;
+
+	testForException<std::bad_cast>(
+		"cast_pointer() to a sibling class that is not present throws.",
+		[&]() { cast_pointer<CastRight*>(&left_only); }
+	);
+
+	if constexpr ( Config::Debug )
+	{
+		testForException<std::bad_cast>(
+			"cast_pointer() to the wrong derived class throws in debug.",
+			[&]() { cast_pointer<CastRight*>(static_cast<CastBase*>(&left_only)); }
+		);
+
+		testForException<std::bad_cast>(
+			"cast_pointer() to a derived class through the wrong path throws in debug.",
+			[&]() { cast_pointer<CastDiamond*, CastRight>(left); }
+		);
+	}
+}
+
 void testMemory()
 {
+	testCastPointer();
+
 	constexpr uint32_t test_uint_bits = 0x695A279C;
 
 	static_assert(prefixMask<uint32_t>(8) == 0xFF000000);

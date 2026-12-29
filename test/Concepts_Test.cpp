@@ -172,6 +172,21 @@ public:
 	}
 };
 
+/**
+ * Derives from Animal, but privately.
+ */
+class PrivateAnimal : private Animal
+{
+};
+
+/**
+ * Has two Animal subobjects, one through Cat and one through Dog, so Animal is
+ * an ambiguous base class.
+ */
+class CatDog : public Cat, public Dog
+{
+};
+
 template<SubclassOf<Dog> T>
 void foo(T dog)
 {
@@ -375,6 +390,16 @@ void concept_test()
 	static_assert(  InHierarchyOf<Animal, Dog> );
 	static_assert(  InHierarchyOf<Dog, Animal> );
 	static_assert(  InHierarchyOf<Dog, Dog> );
+	static_assert( !SubclassOf<int, int> );
+
+	// Private and ambiguous bases do not pass, since pointers do not convert to them.
+	static_assert( !SubclassOf<PrivateAnimal, Animal> );
+	static_assert( !SuperclassOf<Animal, PrivateAnimal> );
+	static_assert( !InHierarchyOf<PrivateAnimal, Animal> );
+	static_assert( !SubclassOf<CatDog, Animal> );
+	static_assert( !SuperclassOf<Animal, CatDog> );
+	static_assert(  SubclassOf<CatDog, Dog> );
+	static_assert(  SubclassOf<CatDog, Cat> );
 #pragma endregion
 
 

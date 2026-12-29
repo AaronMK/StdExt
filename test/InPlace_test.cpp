@@ -62,6 +62,59 @@ namespace
 			throw std::runtime_error("ThrowingDerived construction failure.");
 		}
 	};
+
+	struct PrivateSecond : private SecondBase
+	{
+	};
+
+	struct LeftPart : public SecondBase
+	{
+		LeftPart()
+		{
+			second = 10;
+		}
+	};
+
+	struct RightPart : public SecondBase
+	{
+		RightPart()
+		{
+			second = 20;
+		}
+	};
+
+	/**
+	 * Has two SecondBase subobjects, one through LeftPart and one through RightPart,
+	 * so SecondBase is an ambiguous base class.
+	 */
+	struct Diamond : public LeftPart, public RightPart
+	{
+	};
+
+	struct LargeDiamond : public Diamond
+	{
+		char padding[256]{};
+	};
+
+	struct DeepLeft : public Diamond
+	{
+	};
+
+	struct DeepRight : public Diamond
+	{
+		DeepRight()
+		{
+			RightPart::second = 40;
+		}
+	};
+
+	/**
+	 * Has two Diamond subobjects, so reaching a SecondBase subobject takes a path
+	 * of more than one class.
+	 */
+	struct DeepDiamond : public DeepLeft, public DeepRight
+	{
+	};
 }
 
 void testInPlace()
@@ -267,6 +320,102 @@ void testInPlace()
 		testForResult<int>(
 			"Previous contents are destroyed exactly once when setValue() fails.",
 			1, CountedDerived::destruct_count
+		);
+	}
+#	pragma endregion
+
+#	pragma region InPlace<T> with an ambiguous base type
+	{
+		using in_place_t = InPlace<SecondBase, sizeof(Diamond)>;
+
+		static_assert(  in_place_t::insertable_v<MultiDerived> );
+		static_assert( !in_place_t::insertable_v<MultiDerived, FirstBase> );
+		static_assert( !in_place_t::insertable_v<PrivateSecond> );
+		static_assert( !in_place_t::insertable_v<Diamond> );
+		static_assert( !in_place_t::insertable_v<Diamond, Diamond> );
+		static_assert(  in_place_t::insertable_v<Diamond, LeftPart> );
+		static_assert(  in_place_t::insertable_v<Diamond, RightPart> );
+		static_assert( !in_place_t::insertable_v<DeepDiamond, RightPart> );
+		static_assert(  in_place_t::insertable_v<DeepDiamond, DeepRight, RightPart> );
+
+		in_place_t left_item;
+		left_item.setValueVia<Diamond, LeftPart>();
+
+		testForResult<int>(
+			"setValueVia() uses the base subobject reached through the first path.",
+			10, left_item->second
+		);
+
+		in_place_t right_item;
+		right_item.setValueVia<Diamond, RightPart>();
+
+		testForResult<int>(
+			"setValueVia() uses the base subobject reached through the second path.",
+			20, right_item->second
+		);
+
+		testForResult<SecondBase*>(
+			"setValueVia() get() matches the base subobject of the path.",
+			static_cast<RightPart*>(right_item.cast<Diamond>()), right_item.get()
+		);
+
+		in_place_t right_copy(right_item);
+
+		testForResult<int>(
+			"Copy of InPlace set by setValueVia() uses the same base subobject.",
+			20, right_copy->second
+		);
+
+		in_place_t right_moved(std::move(right_copy));
+
+		testForResult<int>(
+			"Local move of InPlace set by setValueVia() uses the same base subobject.",
+			20, right_moved->second
+		);
+
+		left_item = right_moved;
+
+		testForResult<int>(
+			"Copy assignment of InPlace set by setValueVia() uses the same base subobject.",
+			20, left_item->second
+		);
+
+		in_place_t heap_item;
+		heap_item.setValueVia<LargeDiamond, RightPart>();
+
+		testForResult<int>(
+			"Heap-stored InPlace set by setValueVia() uses the base subobject of the path.",
+			20, heap_item->second
+		);
+
+		in_place_t heap_copy(heap_item);
+
+		testForResult<int>(
+			"Copy of heap InPlace set by setValueVia() uses the same base subobject.",
+			20, heap_copy->second
+		);
+
+		in_place_t heap_moved(std::move(heap_item));
+
+		testForResult<int>(
+			"Heap move of InPlace set by setValueVia() uses the same base subobject.",
+			20, heap_moved->second
+		);
+
+		in_place_t deep_item;
+		deep_item.setValueVia<DeepDiamond, DeepRight, RightPart>();
+
+		testForResult<int>(
+			"setValueVia() follows a path of more than one class.",
+			40, deep_item->second
+		);
+
+		in_place_t no_path_item;
+		no_path_item.setValueVia<MultiDerived>();
+
+		testForResult<int>(
+			"setValueVia() with no path behaves as setValue().",
+			2, no_path_item->second
 		);
 	}
 #	pragma endregion

@@ -2,13 +2,59 @@
 #include <StdExt/Buffer.h>
 
 #include <array>
+#include <cerrno>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <stdexcept>
 #include <string>
 
 using namespace std;
 
 namespace StdExt
 {
+	/**
+	 * Writes val with the fewest digits, starting from the number that any double can
+	 * hold, that parse back to exactly the same value.
+	 */
+	static std::string exactString(double val)
+	{
+		using limits = std::numeric_limits<double>;
+
+		// Large enough for the sign, digits, decimal point, and exponent.
+		std::array<char, 32> buffer{};
+
+		for (int digits = limits::digits10; digits <= limits::max_digits10; ++digits)
+		{
+			std::snprintf(buffer.data(), buffer.size(), "%.*g", digits, val);
+
+			if ( std::strtod(buffer.data(), nullptr) == val )
+				break;
+		}
+
+		return std::string(buffer.data());
+	}
+
+	/**
+	 * Same as std::stod(), except that subnormal values are accepted.  Whether std::stod()
+	 * throws std::out_of_range for them depends on the platform.
+	 */
+	static double parseDouble(const std::wstring& str)
+	{
+		wchar_t* end = nullptr;
+
+		errno = 0;
+		const double ret = std::wcstod(str.c_str(), &end);
+
+		if (end == str.c_str())
+			throw std::invalid_argument("Text is not a number.");
+
+		if (ERANGE == errno && std::isinf(ret))
+			throw std::out_of_range("Number is too large.");
+
+		return ret;
+	}
 
 	Number::Number()
 	{
@@ -74,7 +120,7 @@ namespace StdExt
 		else if (std::holds_alternative<uint64_t>(mValue))
 			strOut = std::to_wstring(std::get<uint64_t>(mValue));
 		else if (std::holds_alternative<double_t>(mValue))
-			strOut = std::to_wstring(std::get<double_t>(mValue));
+			return convertString<char8_t>(exactString(std::get<double_t>(mValue)));
 		else
 			throw invalid_operation("Unknown internal numeric type.");
 
@@ -85,9 +131,12 @@ namespace StdExt
 	{
 		std::wstring wstr = convertString<wchar_t>(str).toStdString();
 
-		double parsedDouble = stod(wstr);
+		double parsedDouble = parseDouble(wstr);
 
-		if (0.0 != fmod(parsedDouble, 1.0))
+		// The integer parsing below would stop at an exponent and ignore it.
+		const bool has_exponent = (wstr.find_first_of(L"eE") != std::wstring::npos);
+
+		if (has_exponent || 0.0 != fmod(parsedDouble, 1.0))
 		{
 			return Number(parsedDouble);
 		}

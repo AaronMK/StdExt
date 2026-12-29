@@ -7,9 +7,11 @@
 #include "Concepts.h"
 #include "Callable.h"
 
+#include "Memory/Casting.h"
 #include "Memory/TaggedPtr.h"
 
 #include <algorithm>
+#include <concepts>
 #include <typeindex>
 #include <type_traits>
 #include <utility>
@@ -130,7 +132,16 @@ namespace StdExt
 			}
 		};
 
-		template<typename T>
+		/**
+		 * @brief
+		 *  Type specific actions for a contained item of type T.
+		 *
+		 * @tparam via_t
+		 *  The path of classes through which a T pointer is converted to a base_t pointer,
+		 *  as given to setValueVia().  Copies and local moves reuse it so that they refer
+		 *  to the same base_t subobject as the original.
+		 */
+		template<typename T, typename... via_t>
 		class TypeActions : public ITypeActions
 		{
 			static constexpr bool is_local = canAllocLocal(sizeof(T), alignof(T));
@@ -148,7 +159,7 @@ namespace StdExt
 				{
 					T& from_ref = access_as<T&>(from.bufData());
 
-					to.setValue<T>(std::move(from_ref));
+					to.template setValueVia<T, via_t...>(std::move(from_ref));
 					from.clear();
 				}
 				else
@@ -162,7 +173,7 @@ namespace StdExt
 
 					to.mBase = std::exchange(from.mBase, nullptr);
 
-					to.mTypeActions.template set< TypeActions<T> >();
+					to.mTypeActions.template set< TypeActions<T, via_t...> >();
 					from.mTypeActions.template set<ITypeActions>();
 				}
 			}
@@ -176,7 +187,7 @@ namespace StdExt
 				else
 				{
 					const T& from_ref = access_as<const T&>(from.bufData());
-					to.setValue<T>(from_ref);
+					to.template setValueVia<T, via_t...>(from_ref);
 				}
 			}
 
@@ -214,7 +225,8 @@ namespace StdExt
 		 *  This is set from a typed pointer to the contained item so that the compiler
 		 *  applies any offset of base_t within it.  That offset is nonzero when base_t is
 		 *  not the first base class, so it cannot be derived by casting the storage
-		 *  pointer directly.
+		 *  pointer directly.  When the item was set with setValueVia(), it is the base_t
+		 *  subobject reached through the given path.
 		 */
 		base_t* mBase = nullptr;
 
@@ -287,23 +299,61 @@ namespace StdExt
 			return new_ptr;
 		}
 
-		template<typename T>
+		/**
+		 * @brief
+		 *  True if each type of T is a public and unambiguous base class of the type before it.
+		 *
+		 * @details
+		 *  This is stricter than the cast paths accepted by cast_pointer(), which can also go
+		 *  down or across the hierarchy.  Only upward paths are accepted so that converting the
+		 *  contained item to base_t never needs a runtime check.
+		 */
+		template<typename... T, size_t... I>
+		static consteval bool isDerivationPath(std::index_sequence<I...>)
+		{
+			return ( std::derived_from<nth_type_t<I, T...>, nth_type_t<I + 1, T...>> && ... );
+		}
+
+		template<typename T, typename... via_t>
 		struct insertable
 		{
 			static constexpr bool value =
 				( !localOnly || canAllocLocal(sizeof(T), alignof(T)) ) &&
-				SubclassOf<T, base_t>;
+				isDerivationPath<T, via_t..., base_t>( std::make_index_sequence<sizeof...(via_t) + 1>{} );
 		};
+
+		/**
+		 * @brief
+		 *  Constructs the contained item from arguments already owned by setValue()
+		 *  or setValueVia().
+		 */
+		template<typename sub_t, typename... via_t, typename... args_t>
+		void emplace(args_t&& ...arguments)
+		{
+			// Leave this object empty and valid before constructing, so that the
+			// destructor does not destroy the old object again if the constructor throws.
+			clear();
+
+			auto next_data = bufResize(sizeof(sub_t), alignof(sub_t));
+			sub_t* item = new(next_data) sub_t(std::forward<args_t>(arguments)...);
+
+			mBase = cast_pointer<base_t*, via_t...>(item);
+			mTypeActions.template set< TypeActions<sub_t, via_t...> >();
+		}
 
 	public:
 
 		/**
-		 * Passes for type T if the type can be inserted into this inplace object.  It must
-		 * be a subclass of base_t.  If the container is local only, it must be able to fit
-		 * properly aligned in the local space.
+		 * Passes for type T if the type can be inserted into this inplace object.
+		 *
+		 * base_t must be a public and unambiguous base class of T.  If via_t types are
+		 * given, they are a path as accepted by setValueVia(): each must be a public and
+		 * unambiguous base class of the type before it, starting from T, and base_t of the
+		 * last.  If the container is local only, T must be able to fit properly aligned
+		 * in the local space.
 		 */
-		template<typename T>
-		static constexpr bool insertable_v = insertable<T>::value;
+		template<typename T, typename... via_t>
+		static constexpr bool insertable_v = insertable<T, via_t...>::value;
 
 		/**
 		 * @brief
@@ -350,21 +400,56 @@ namespace StdExt
 
 		/**
 		 * @brief
-		 *  Sets the contained value.
+		 *  Sets the contained value to a sub_t constructed from <i>arguments</i>.
+		 *
+		 * @details
+		 *  base_t must be a public and unambiguous base class of sub_t.  Use setValueVia()
+		 *  when sub_t has more than one base_t subobject.
 		 */
-		template<typename sub_t, typename... args_t>
+		template<typename sub_t>
 			requires insertable_v<sub_t>
-		void setValue(args_t ...arguments)
+		void setValue(auto ...arguments)
 		{
-			// Leave this object empty and valid before constructing, so that the
-			// destructor does not destroy the old object again if the constructor throws.
-			clear();
+			emplace<sub_t>(std::move(arguments)...);
+		}
 
-			auto next_data = bufResize(sizeof(sub_t), alignof(sub_t));
-			sub_t* item = new(next_data) sub_t(std::forward<args_t>(arguments)...);
-
-			mBase = item;
-			mTypeActions.template set< TypeActions<sub_t> >();
+		/**
+		 * @brief
+		 *  Sets the contained value to a sub_t constructed from <i>arguments</i>, using the
+		 *  base_t subobject reached by converting through each of via_t in turn.
+		 *
+		 * @details
+		 *  When sub_t has more than one base_t subobject, such as when two of its base
+		 *  classes each derive non-virtually from base_t, base_t is an ambiguous base of
+		 *  sub_t.  via_t names the path to the base_t subobject that get() and the other
+		 *  accessors will return.  Each type in the path must be a public and unambiguous
+		 *  base class of the type before it, starting from sub_t, and base_t must be a
+		 *  public and unambiguous base class of the last.  Copies and moves of this
+		 *  container use the same subobject.
+		 *
+		 *  With no via_t types, this is the same as setValue().
+		 *
+		 * @code
+		 *  struct Animal { virtual ~Animal() = default; };
+		 *  struct Dog : Animal {};
+		 *  struct Cat : Animal {};
+		 *  struct CatDog : Dog, Cat {};
+		 *
+		 *  InPlace<Animal, sizeof(CatDog)> item;
+		 *  item.setValueVia<CatDog, Cat>();  // get() returns the Animal of the Cat base.
+		 * @endcode
+		 *
+		 * @tparam sub_t
+		 *  The type of the item to construct.
+		 *
+		 * @tparam via_t
+		 *  The classes through which a sub_t pointer is converted to a base_t pointer.
+		 */
+		template<typename sub_t, typename... via_t>
+			requires insertable_v<sub_t, via_t...>
+		void setValueVia(auto ...arguments)
+		{
+			emplace<sub_t, via_t...>(std::move(arguments)...);
 		}
 
 		/**

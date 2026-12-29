@@ -141,8 +141,48 @@ static_assert(Number::clampConvert<int32_t>(uint64_t{1000000}) == 1000000);
 // Unsigned -> Signed: sizeof(value) >= sizeof(result), clamped high
 static_assert(Number::clampConvert<int8_t>(uint32_t{200}) == 127);
 
+template<FloatingPoint T>
+static void testExactText()
+{
+	using limits = std::numeric_limits<T>;
+
+	const T values[] = {
+		T(0.1), T(-3.3), T(1.0) / T(3.0), T(-0.000532865524), T(1e-20), T(1e20), T(-1e20),
+		T(123456789), T(0), limits::max(), limits::lowest(), limits::min(), limits::denorm_min()
+	};
+
+	for (T value : values)
+	{
+		const String text = Number(value).toString();
+
+		// Compared through a bool so that the approximate comparison is not used.
+		testForResult<bool>(
+			"Floating point value is exactly restored from its text.",
+			true, Number::parse(text).value<T>() == value
+		);
+	}
+}
+
 void testNumber()
 {
+	testExactText<float32_t>();
+	testExactText<float64_t>();
+
+	testForResult<bool>(
+		"Exponent of a whole number is parsed.",
+		true, Number::parse(u8"1e3").value<int32_t>() == 1000
+	);
+
+	testForException<std::invalid_argument>(
+		"Parsing text that is not a number throws.",
+		[]() { Number::parse(u8"abc"); }
+	);
+
+	testForException<std::out_of_range>(
+		"Parsing a number that is too large for a double throws.",
+		[]() { Number::parse(u8"1e999"); }
+	);
+
 	Number parsed_num = Number::parse(u8"-3.3");
 
 	testForException<std::range_error>(

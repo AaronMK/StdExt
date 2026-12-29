@@ -201,17 +201,29 @@ namespace StdExt
 
 	/**
 	 * @brief
-	 *  Passes if T is the same class as or is derived from super_t.
+	 *  Passes if T is the same class as or is derived from super_t, and a T pointer
+	 *  implicitly converts to a super_t pointer.
+	 *
+	 * @details
+	 *  This is std::derived_from, so it fails if super_t is a private, protected, or
+	 *  ambiguous base class of T.  A base class is ambiguous when T contains more than
+	 *  one subobject of it, such as when two base classes of T each derive non-virtually
+	 *  from it.
 	 */
 	template<typename T, typename super_t>
-	concept SubclassOf = std::is_base_of_v<super_t, T>;
+	concept SubclassOf = std::derived_from<T, super_t>;
 
 	/**
 	 * @brief
-	 *  Passes if T is the same class as or is a superclass of sub_t.
+	 *  Passes if T is the same class as or is a superclass of sub_t, and a sub_t pointer
+	 *  implicitly converts to a T pointer.
+	 *
+	 * @details
+	 *  This is std::derived_from with the arguments reversed, so it fails if T is a private,
+	 *  protected, or ambiguous base class of sub_t.
 	 */
 	template<typename T, typename sub_t>
-	concept SuperclassOf = std::is_base_of_v<T, sub_t>;
+	concept SuperclassOf = std::derived_from<sub_t, T>;
 
 	/**
 	 * @brief

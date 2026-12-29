@@ -1,3 +1,8 @@
+#include <StdExt/Test/Test.h>
+
+#include <cstdlib>
+#include <iostream>
+
 extern void testAny();
 extern void testConst();
 extern void testInPlace();
@@ -47,5 +52,13 @@ int main()
 	testInPlace();
 	testAny();
 
-	return 0;
+	const size_t failures = StdExt::Test::failure_count;
+
+	if ( failures > 0 )
+	{
+		std::cerr << failures << " test(s) failed." << std::endl;
+		return EXIT_FAILURE;
+	}
+
+	return EXIT_SUCCESS;
 }

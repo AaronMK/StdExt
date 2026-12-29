@@ -370,6 +370,11 @@ namespace StdExt
 		operator float32_t() const;
 		operator float64_t() const;
 
+		/**
+		 * @brief
+		 *  Converts the number to text that parse() will convert back to the same value.
+		 *  Floating point values may be written with an exponent.
+		 */
 		String toString() const;
 
 		/**
